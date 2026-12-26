@@ -2,12 +2,22 @@ package ui
 
 import (
 	"context"
+	_ "embed"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 )
+
+// logoPNG is the icon of the app: a lens and a mint dot, the mark of
+// MoWen.
+//
+//go:embed icon.png
+var logoPNG []byte
+
+// logo is the mark of the app, decoded once and kept on the GPU.
+var logo, _ = ui.DecodeBitmap(logoPNG)
 
 // View is the window's view: it runs once, as the window opens, and the
 // elements it makes last as long as the window. What changes afterwards is
@@ -88,6 +98,7 @@ func toast(st *State) {
 // toolbar is the row of buttons at the top of the window.
 func toolbar(st *State) {
 	ui.Row().Style(styToolbar).Children(func() {
+		ui.Image(logo).Fit(ui.Contain).Style(s.Of(s.Width(22), s.Height(22)))
 		ui.Text("MoWen 莫问").Style(styTitle)
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
