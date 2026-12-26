@@ -1,0 +1,48 @@
+{
+  "id": "seed-health",
+  "name": "健康检查",
+  "method": "GET",
+  "url": "https://httpbin.org/get",
+  "params": [
+    {
+      "key": "source",
+      "value": "mowen",
+      "enabled": true
+    }
+  ],
+  "headers": [
+    {
+      "key": "Accept",
+      "value": "application/json",
+      "enabled": true
+    }
+  ],
+  "body": {
+    "type": "none"
+  },
+  "auth": {
+    "type": "none"
+  },
+  "assertions": [
+    {
+      "type": "status",
+      "operator": "eq",
+      "value": "200",
+      "enabled": true
+    },
+    {
+      "type": "jsonpath",
+      "operator": "eq",
+      "path": "$.url",
+      "value": "https://httpbin.org/get?source=mowen",
+      "enabled": true
+    },
+    {
+      "type": "time",
+      "operator": "lt",
+      "value": "5000",
+      "enabled": true
+    }
+  ],
+  "followRedirects": true
+}

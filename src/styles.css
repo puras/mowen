@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b1118;
+  --color-panel: #0d131c;
+  --color-raised: #121a25;
+  --color-line: #1c2733;
+  --color-ink: #eaf2f7;
+  --color-muted: #7e93a3;
+  --color-mint: #2bd9a8;
+  --color-mint-deep: #25c79a;
+  --color-mint-light: #5fe9be;
+  --color-danger: #ef4444;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #24313d transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #24313d;
+  border-radius: 4px;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea,
+select {
+  background: #0f1620;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  outline: none;
+  width: 100%;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-mint-deep);
+}
+
+textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: none;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+.btn {
+  border-radius: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--color-line);
+  background: #131c26;
+  color: var(--color-ink);
+  transition: background 0.12s ease, border-color 0.12s ease;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: #1a2431;
+  border-color: #2a3947;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--color-mint-deep), var(--color-mint-light));
+  color: #04241c;
+  font-weight: 600;
+  border-color: transparent;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+  background: linear-gradient(135deg, var(--color-mint-deep), var(--color-mint-light));
+}
+
+.btn-danger {
+  color: var(--color-danger);
+  border-color: #3a2020;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.btn-ghost:hover {
+  color: var(--color-ink);
+  background: #18212c;
+}
+
+.chip {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  border: 1px solid var(--color-line);
+  color: var(--color-muted);
+}
+
+.tab {
+  padding: 6px 2px;
+  margin-right: 16px;
+  color: var(--color-muted);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--color-ink);
+}
+
+.tab-active {
+  color: var(--color-mint);
+  border-bottom-color: var(--color-mint);
+}
+
+.label {
+  font-size: 11px;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.tree-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-node:hover {
+  background: #16202b;
+}
+
+.tree-node-active {
+  background: #16272c;
+  color: var(--color-mint);
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 12px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: #16272c;
+  color: var(--color-mint);
+}
+
+.method {
+  font-size: 10px;
+  font-weight: 700;
+  width: 38px;
+  flex: none;
+  letter-spacing: 0.04em;
+}
+
+.m-GET {
+  color: var(--color-mint);
+}
+.m-POST {
+  color: #5fb2ff;
+}
+.m-PUT {
+  color: #f0b429;
+}
+.m-DELETE {
+  color: var(--color-danger);
+}
+.m-PATCH {
+  color: #c08bff;
+}
+.m-HEAD,
+.m-OPTIONS {
+  color: var(--color-muted);
+}
+
+.json-key {
+  color: #5fb2ff;
+}
+.json-string {
+  color: #2bd9a8;
+}
+.json-number {
+  color: #f0b429;
+}
+.json-boolean {
+  color: #c08bff;
+}
+.json-null {
+  color: var(--color-muted);
+}
+
+.mark {
+  background: #2b3a2f;
+  color: var(--color-mint-light);
+  border-radius: 2px;
+}
+
+.shortcut {
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.fade-in {
+  animation: fade 0.14s ease;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

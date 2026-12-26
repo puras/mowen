@@ -1,0 +1,14 @@
+{
+  "name": "示例",
+  "description": "MoWen 自带的示例集合，用来第一次上手",
+  "items": [
+    {
+      "type": "folder",
+      "name": "用户"
+    },
+    {
+      "type": "request",
+      "name": "健康检查"
+    }
+  ]
+}

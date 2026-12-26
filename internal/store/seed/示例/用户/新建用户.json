@@ -1,0 +1,36 @@
+{
+  "id": "seed-create-user",
+  "name": "新建用户",
+  "method": "POST",
+  "url": "{{baseUrl}}/users",
+  "params": [],
+  "headers": [
+    {
+      "key": "Content-Type",
+      "value": "application/json",
+      "enabled": true
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": "{\n  \"name\": \"{{$randomString}}\",\n  \"email\": \"{{$randomEmail}}\",\n  \"phone\": \"{{$randomPhone}}\"\n}"
+  },
+  "auth": {
+    "type": "none"
+  },
+  "assertions": [
+    {
+      "type": "status",
+      "operator": "eq",
+      "value": "201",
+      "enabled": true
+    },
+    {
+      "type": "jsonpath",
+      "operator": "exists",
+      "path": "$.id",
+      "enabled": true
+    }
+  ],
+  "followRedirects": true
+}

@@ -1,0 +1,41 @@
+{
+  "id": "seed-users",
+  "name": "用户列表",
+  "method": "GET",
+  "url": "{{baseUrl}}/users",
+  "params": [],
+  "headers": [
+    {
+      "key": "Accept",
+      "value": "application/json",
+      "enabled": true
+    }
+  ],
+  "body": {
+    "type": "none"
+  },
+  "auth": {
+    "type": "none"
+  },
+  "assertions": [
+    {
+      "type": "status",
+      "operator": "eq",
+      "value": "200",
+      "enabled": true
+    },
+    {
+      "type": "jsonpath",
+      "operator": "exists",
+      "path": "$[0].id",
+      "enabled": true
+    },
+    {
+      "type": "contains",
+      "operator": "contains",
+      "value": "Leanne",
+      "enabled": true
+    }
+  ],
+  "followRedirects": true
+}

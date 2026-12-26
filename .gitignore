@@ -1,0 +1,17 @@
+node_modules/
+/dist/
+/build/
+/.mygo/
+mygo_windows_*.syso
+
+# The secrets of an environment never go into git.
+environments/*.secrets.json
+*.secrets.json
+
+# The local workspace of the developer.
+mowen.config.json
+
+# The noise of the machine.
+.DS_Store
+*.log
+.tmp/

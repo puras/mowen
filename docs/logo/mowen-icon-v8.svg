@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="MoWen icon v8 call">
+  <defs>
+    <linearGradient id="mintH" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#25C79A"/>
+      <stop offset="1" stop-color="#5FE9BE"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="#0B1118"/>
+  <rect x="0.75" y="0.75" width="510.5" height="510.5" rx="119.25" fill="none"
+        stroke="#EAF2F7" stroke-opacity="0.07" stroke-width="1.5"/>
+  <circle cx="182" cy="256" r="70" fill="none" stroke="#EAF2F7" stroke-width="42"/>
+  <line x1="281" y1="256" x2="320" y2="256" stroke="#EAF2F7" stroke-opacity="0.22"
+        stroke-width="9" stroke-linecap="round"/>
+  <circle cx="300.5" cy="256" r="9" fill="#EAF2F7" fill-opacity="0.55"/>
+  <circle cx="372" cy="256" r="44" fill="url(#mintH)"/>
+</svg>
