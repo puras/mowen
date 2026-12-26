@@ -120,28 +120,6 @@ func envPane(st *State) {
 	})
 }
 
-// newPane is where a new request or a new collection is made.
-func newPane(st *State) {
-	name := ui.NewSignal("")
-	folder := ui.NewSignal("")
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
-		paneHeader(st, "新建")
-		ui.Row().Style(styRow).Children(func() {
-			ui.Text("名称").Style(styLabel)
-			ui.TextInput(name).Style(styInput).Placeholder("请求名").OnChange(func() {})
-		})
-		ui.Row().Style(styRow).Children(func() {
-			ui.Text("文件夹").Style(styLabel)
-			ui.TextInput(folder).Style(styInput).Placeholder("可留空").OnChange(func() {})
-		})
-		ui.Row().Style(styRow).Children(func() {
-			ui.Button("新建请求").OnClick(func() { st.NewRequest(name.Peek(), folder.Peek()) })
-			ui.Button("新建集合").OnClick(func() { st.NewCollection(name.Peek()) })
-			ui.Button("新建文件夹").OnClick(func() { st.NewFolder(name.Peek(), folder.Peek()) })
-		})
-	})
-}
-
 // envSummary is a short showing of the variables of an environment.
 func envSummary(e model.Environment) string {
 	keys := make([]string, 0, len(e.Variables))

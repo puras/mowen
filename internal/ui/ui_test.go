@@ -168,7 +168,7 @@ func TestThePanelsOpen(t *testing.T) {
 	tt.Frame()
 }
 
-// TestTheNewPanelMakesARequest checks that the pane of new makes a request
+// TestTheNewPanelMakesARequest checks that the box of new makes a request
 // in the collection in use.
 func TestTheNewPanelMakesARequest(t *testing.T) {
 	st := newTestState(t)
@@ -176,14 +176,18 @@ func TestTheNewPanelMakesARequest(t *testing.T) {
 
 	st.NewCollection("测试")
 	st.Collection.Set("测试")
-	st.Panel.Set("new")
+	st.AskNew("测试", "", "request")
 	tt.Frame()
 
+	if !st.NameOpen.Peek() {
+		t.Error("新建的框没有打开")
+	}
 	if !tt.HasText("新建请求") {
-		t.Errorf("新建面板没打开：%q", tt.Texts())
+		t.Errorf("新建的框没有打开：%q", tt.Texts())
 	}
 
-	st.NewRequest("问候", "")
+	st.NameText.Set("问候")
+	st.MakeNew()
 	tt.Frame()
 
 	path := filepath.Join(st.Workspace.Peek(), "collections", "测试", "问候.json")
@@ -192,6 +196,59 @@ func TestTheNewPanelMakesARequest(t *testing.T) {
 	}
 	if st.Panel.Peek() != "" {
 		t.Errorf("建完之后面板没有回到主界面：%q", st.Panel.Peek())
+	}
+	if st.NameOpen.Peek() {
+		t.Error("建完之后框没有关上")
+	}
+}
+
+// TestThePlusInTheTreeMakesAThing checks the little plus at the right of
+// a collection: it makes a request or a folder right there.
+func TestThePlusInTheTreeMakesAThing(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	tt.Frame()
+
+	// The plus of the collection is there, and it says where it makes
+	// things.
+	if _, ok := tt.Find("在 测试 里新建"); !ok {
+		t.Fatalf("集合旁边没有新建的按钮：%q", tt.Texts())
+	}
+
+	// Clicking it opens the menu.
+	if err := tt.Click("在 测试 里新建"); err != nil {
+		t.Fatalf("点不到新建按钮：%v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("新建文件夹") {
+		t.Errorf("菜单没有打开：%q", tt.Texts())
+	}
+
+	// Choosing a folder in the menu opens the box that asks its name.
+	if err := tt.Click("新建文件夹"); err != nil {
+		t.Fatalf("点不到新建文件夹：%v", err)
+	}
+	tt.Frame()
+	if !st.NameOpen.Peek() {
+		t.Fatal("新建文件夹的框没有打开")
+	}
+	if st.NewIn.Peek().Kind != "folder" {
+		t.Errorf("要新建的不是文件夹：%q", st.NewIn.Peek().Kind)
+	}
+	if st.NewIn.Peek().Collection != "测试" {
+		t.Errorf("建错了集合：%q", st.NewIn.Peek().Collection)
+	}
+
+	st.NameText.Set("示例")
+	st.MakeNew()
+	tt.Frame()
+
+	dir := filepath.Join(st.Workspace.Peek(), "collections", "测试", "示例")
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("文件夹没有建出来：%v", err)
 	}
 }
 
@@ -223,8 +280,8 @@ func TestTheCommandsAreThere(t *testing.T) {
 	}
 	st.RunCommand("new")
 	tt.Frame()
-	if st.Panel.Peek() != "new" {
-		t.Errorf("命令没有打开新建面板：%q", st.Panel.Peek())
+	if !st.NameOpen.Peek() {
+		t.Errorf("命令没有打开新建的框：%q", tt.Texts())
 	}
 }
 

@@ -208,9 +208,14 @@ func (s *State) saveText(name, text string) {
 
 // NewRequest makes a request in the collection in use and opens it.
 func (s *State) NewRequest(name, folder string) {
+	s.NewRequestIn(s.Collection.Peek(), folder, name)
+}
+
+// NewRequestIn makes a request in a given collection and opens it. The
+// collection in use becomes that one, so the tree shows the new request.
+func (s *State) NewRequestIn(collection, folder, name string) {
 	_, reqs, _, _, _, _, _, _, _ := s.Services()
-	col := s.Collection.Peek()
-	if col == "" {
+	if collection == "" {
 		s.Toast.Set("先选一个集合")
 		return
 	}
@@ -218,15 +223,46 @@ func (s *State) NewRequest(name, folder string) {
 		s.Toast.Set("先给它起个名字")
 		return
 	}
-	req, err := reqs.New(col, folder, name)
+	req, err := reqs.New(collection, folder, name)
 	if err != nil {
 		s.Toast.Set("建不了：" + err.Error())
 		return
 	}
 	s.Panel.Set("")
-	s.LoadRequest(col, filepath.Join(folder, name+".json"))
+	s.Collection.Set(collection)
+	path := filepath.Join(folder, name+".json")
+	s.LoadRequest(collection, path)
 	s.Request.Set(req)
 	s.Refresh()
+	s.Selected.Set(path)
+	s.Toast.Set("已建请求 " + name)
+}
+
+// AskNew opens the box that asks what the new item is called. The item
+// goes where the user asked for it: in that collection, in that folder.
+func (s *State) AskNew(collection, folder, kind string) {
+	s.NewIn.Set(newTarget{Collection: collection, Folder: folder, Kind: kind})
+	s.NameText.Set("")
+	s.NameOpen.Set(true)
+}
+
+// MakeNew makes the item the user named in the box.
+func (s *State) MakeNew() {
+	target := s.NewIn.Peek()
+	name := strings.TrimSpace(s.NameText.Peek())
+	if name == "" {
+		s.Toast.Set("先给它起个名字")
+		return
+	}
+	switch target.Kind {
+	case "folder":
+		s.NewFolderIn(target.Collection, target.Folder, name)
+	case "collection":
+		s.NewCollection(name)
+	default:
+		s.NewRequestIn(target.Collection, target.Folder, name)
+	}
+	s.NameOpen.Set(false)
 }
 
 // NewCollection makes a collection in the workspace.
@@ -248,9 +284,13 @@ func (s *State) NewCollection(name string) {
 
 // NewFolder makes a folder in the collection in use.
 func (s *State) NewFolder(name, parent string) {
+	s.NewFolderIn(s.Collection.Peek(), parent, name)
+}
+
+// NewFolderIn makes a folder in a given collection, under a parent folder.
+func (s *State) NewFolderIn(collection, parent, name string) {
 	w, _, _, _, _, _, _, _, _ := s.Services()
-	col := s.Collection.Peek()
-	if col == "" {
+	if collection == "" {
 		s.Toast.Set("先选一个集合")
 		return
 	}
@@ -258,11 +298,12 @@ func (s *State) NewFolder(name, parent string) {
 		s.Toast.Set("先给它起个名字")
 		return
 	}
-	if _, err := w.CreateFolder(col, parent, name); err != nil {
+	if _, err := w.CreateFolder(collection, parent, name); err != nil {
 		s.Toast.Set("建不了：" + err.Error())
 		return
 	}
 	s.Panel.Set("")
+	s.Collection.Set(collection)
 	s.Refresh()
 	s.Toast.Set("已建文件夹 " + name)
 }

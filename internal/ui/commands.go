@@ -14,7 +14,7 @@ func (s *State) Commands() []command.Item {
 		{ID: "send", Title: "发送请求", Keywords: "send go run", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyEnter}},
 		{ID: "save", Title: "保存请求", Keywords: "save write", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyS}},
 		{ID: "run", Title: "跑集合", Keywords: "run collection test", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyR}},
-		{ID: "new", Title: "新建", Keywords: "new request collection", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
+		{ID: "new", Title: "新建请求", Keywords: "new request collection", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
 		{ID: "ai", Title: "AI 辅助", Keywords: "ai assistant docs"},
 		{ID: "runner", Title: "运行结果", Keywords: "runner report result"},
 		{ID: "import", Title: "导入导出", Keywords: "import export curl har openapi"},
@@ -34,7 +34,7 @@ func (s *State) RunCommand(id string) {
 	case "run":
 		s.RunCollection(context.Background())
 	case "new":
-		s.Panel.Set("new")
+		s.AskNew(s.Collection.Peek(), "", "request")
 	case "ai":
 		s.Panel.Set("ai")
 	case "runner":

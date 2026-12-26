@@ -13,6 +13,13 @@ import (
 	"mowen/internal/model"
 )
 
+// newTarget is where the new item goes and what it is.
+type newTarget struct {
+	Collection string
+	Folder     string
+	Kind       string // "request", "folder" or "collection"
+}
+
 // State is everything the window shows. It lives as long as the app does,
 // so every pane shares it, and it is made of signals: when one changes, the
 // elements that read it follow, and nothing else is laid out again.
@@ -58,6 +65,12 @@ type State struct {
 	// SplitPercent is how much of the room the request builder takes; the
 	// response takes the rest. The user drags the divider to change it.
 	SplitPercent *ui.Signal[float32]
+
+	// The item the user is making: in which collection, in which folder,
+	// and whether it is a request or a folder.
+	NewIn    *ui.Signal[newTarget]
+	NameOpen *ui.Signal[bool]
+	NameText *ui.Signal[string]
 
 	// The tabs of the request builder.
 	Tab *ui.Signal[int]
@@ -141,6 +154,9 @@ func NewState(a *app.App) *State {
 	s.Panel = ui.NewSignal("")
 	s.Toast = ui.NewSignal("")
 	s.SplitPercent = ui.NewSignal(float32(55))
+	s.NewIn = ui.NewSignal(newTarget{})
+	s.NameOpen = ui.NewSignal(false)
+	s.NameText = ui.NewSignal("")
 	s.Palette = command.NewState()
 	s.Palette.Label = "命令"
 	s.Tab = ui.NewSignal(0)

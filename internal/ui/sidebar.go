@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"path/filepath"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -21,7 +23,7 @@ func sidebar(st *State) {
 		collections(st)
 		ui.Divider()
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(8), s.Gap(6))).Children(func() {
-			ui.Button("新建").OnClick(func() { st.Panel.Set("new") })
+			ui.Button("新建集合").OnClick(func() { st.AskNew("", "", "collection") })
 			ui.Button("环境").OnClick(func() { st.Panel.Set("env") })
 		})
 	})
@@ -60,11 +62,31 @@ func collections(st *State) {
 	ui.ScrollView().Style(styScroll).Children(func() {
 		cols := st.Collections
 		ui.For(cols, func(c string) string { return c }, func(c string) {
-			ui.Text(c).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(colText), s.Padding(6, 8)))
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
+				ui.Text(c).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(colText), s.Grow(1), s.Cursor(s.CursorPointer))).
+					OnClick(func() { st.SelectCollection(c) })
+				addButton(st, c, "")
+			})
 		})
 		ui.Divider()
 		collectionTree(st)
 	})
+}
+
+// addButton is the little plus at the right of a collection or a folder:
+// it makes a request or a folder right there, where the user is looking.
+func addButton(st *State, collection, folder string) {
+	menu := func(m *ui.Menu) {
+		m.Item("新建请求").OnClick(func() { st.AskNew(collection, folder, "request") })
+		m.Item("新建文件夹").OnClick(func() { st.AskNew(collection, folder, "folder") })
+	}
+	where := collection
+	if folder != "" {
+		where = folder
+	}
+	ui.Button("+").Label("在 " + where + " 里新建").
+		Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(2, 6))).
+		PopoverMenuButton(menu)
 }
 
 // collectionTree is the tree of the requests of the collection in use.
@@ -83,7 +105,11 @@ func collectionTree(st *State) {
 				})
 				return
 			}
-			ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted)))
+			// A folder can hold more, so the little plus sits at its right.
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
+				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Grow(1)))
+				addButton(st, st.Collection.Peek(), parentFolder(n.Path))
+			})
 		},
 	).Select(selected).
 		RowLabel(func(n model.TreeNode) string { return n.Name })
@@ -100,6 +126,16 @@ func collectionTree(st *State) {
 		}
 		st.LoadRequest(st.Collection.Peek(), path)
 	})
+}
+
+// parentFolder is the folder a node of the tree sits in, empty when it
+// sits at the root of the collection.
+func parentFolder(path string) string {
+	parent := filepath.Dir(path)
+	if parent == "." || parent == "/" {
+		return ""
+	}
+	return parent
 }
 
 // findNode finds the node of a path in the tree of a collection.

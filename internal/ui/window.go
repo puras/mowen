@@ -32,12 +32,14 @@ func View(st *State) func() {
 			st.RunCollection(context.Background())
 		})
 		ui.Shortcut(ui.Cmd, ui.KeyS, func() { st.Save() })
-		ui.Shortcut(ui.Cmd, ui.KeyN, func() { st.Panel.Set("new") })
+		ui.Shortcut(ui.Cmd, ui.KeyN, func() { st.AskNew(st.Collection.Peek(), "", "request") })
 		ui.Shortcut(ui.Cmd, ui.KeyComma, func() { st.Panel.Set("settings") })
 		ui.Shortcut(ui.Cmd, ui.KeyEnter, func() { st.Send(context.Background()) })
 		ui.Shortcut(ui.Cmd, ui.KeyK, func() { st.Palette.Open.Set(true) })
 
 		command.Palette(st.Palette, st.Commands(), st.RunCommand)
+
+		newNameBox(st)
 
 		ui.Column().Style(styApp).Children(func() {
 			toolbar(st)
@@ -65,9 +67,6 @@ func View(st *State) func() {
 					ui.Show(func() bool { return st.Panel.Get() == "env" }, func() {
 						envPane(st)
 					})
-					ui.Show(func() bool { return st.Panel.Get() == "new" }, func() {
-						newPane(st)
-					})
 				})
 			})
 			toast(st)
@@ -91,6 +90,34 @@ func toast(st *State) {
 			if msg.Peek() == text {
 				msg.Set("")
 			}
+		})
+	})
+}
+
+// newNameBox asks what the new request, folder or collection is called.
+// It is the one place a new thing is made, so the user never has to hunt
+// for a panel to do it.
+func newNameBox(st *State) {
+	ui.Dialog(st.NameOpen, func(panel ui.Element) {
+		ui.Column().Style(s.Of(s.Width(320), s.Gap(10))).Children(func() {
+			ui.Text(func() string {
+				switch st.NewIn.Peek().Kind {
+				case "folder":
+					return "新建文件夹"
+				case "collection":
+					return "新建集合"
+				default:
+					return "新建请求"
+				}
+			}).Style(styTitle)
+			name := ui.TextInput(st.NameText)
+			name.Label("名称")
+			name.Focus()
+			name.OnSubmit(func() { st.MakeNew() })
+			ui.Row().Style(s.Of(s.Gap(8), s.Justify(s.End))).Children(func() {
+				ui.Button("取消").OnClick(func() { st.NameOpen.Set(false) })
+				ui.PrimaryButton("创建").OnClick(func() { st.MakeNew() })
+			})
 		})
 	})
 }
