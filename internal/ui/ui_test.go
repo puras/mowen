@@ -246,6 +246,47 @@ func TestTheRightClickMakesAThing(t *testing.T) {
 	}
 }
 
+// TestTheSidebarShowsOnlyTheNameOfTheWorkspace checks that the sidebar
+// says where the workspace is by its name, not by its whole path.
+func TestTheSidebarShowsOnlyTheNameOfTheWorkspace(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.Workspace.Set("/Users/某人/工作区/我的工程")
+	tt.Frame()
+
+	if !tt.HasText("我的工程") {
+		t.Errorf("侧栏没有说工作区的名字：%q", tt.Texts())
+	}
+	if tt.HasText("/Users/某人/工作区") {
+		t.Errorf("侧栏把整条路径都摊开了：%q", tt.Texts())
+	}
+	// The labels of the two rows stay as they are.
+	if !tt.HasText("工作区") {
+		t.Errorf("没有「工作区」这个说法：%q", tt.Texts())
+	}
+	if !tt.HasText("环境") {
+		t.Errorf("没有「环境」这个说法：%q", tt.Texts())
+	}
+
+	// The label and the name are on one line, side by side, not one
+	// under the other.
+	label, ok := tt.Find("工作区")
+	if !ok {
+		t.Fatalf("找不到「工作区」这几个字")
+	}
+	name, ok := tt.Find("我的工程")
+	if !ok {
+		t.Fatalf("找不到工作区的名字")
+	}
+	if label.Y != name.Y {
+		t.Errorf("「工作区」和名字串行了：%v 和 %v", label, name)
+	}
+	if label.X+label.W > name.X {
+		t.Errorf("「工作区」和名字叠在一起了：%v 和 %v", label, name)
+	}
+}
+
 // TestTheWelcomePanelTakesAPathOrAFolder checks that the workspace can
 // be named by hand or picked with the folder chooser.
 func TestTheWelcomePanelTakesAPathOrAFolder(t *testing.T) {

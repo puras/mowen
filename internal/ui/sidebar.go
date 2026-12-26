@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"path/filepath"
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -14,10 +17,13 @@ func sidebar(st *State) {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8))).Children(func() {
 			ui.Text("工作区").Style(styLabel)
 			ui.Spacer()
-			// The path is there to be read, and to be clicked: the way
-			// into the place where the workspace is changed.
-			ui.Text(st.Workspace).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted), s.Cursor(s.CursorPointer))).
-				Label("工作区路径").OnClick(func() { st.Panel.Set("settings") })
+			// Only the name of the folder is shown: the whole path is
+			// long and says little here. Hovering shows it whole, and
+			// clicking opens the place where the workspace is changed.
+			ui.Text(func() string { return folderName(st.Workspace.Get()) }).
+				Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.SingleLine(true), s.Ellipsis("…"), s.Cursor(s.CursorPointer))).
+				Tooltip(st.Workspace).Label("工作区路径").
+				OnClick(func() { st.Panel.Set("settings") })
 		})
 		envPicker(st)
 		ui.Divider()
@@ -45,12 +51,22 @@ func envPicker(st *State) {
 	}
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Gap(8))).Children(func() {
 		ui.Text("环境").Style(styLabel)
-		ui.Select(cur, names).Style(s.Of(s.Width(s.Fill))).OnChange(func() {
+		ui.Select(cur, names).Style(s.Of(s.Width(170), s.MaxWidth(170))).OnChange(func() {
 			_, _, envs, _, _, _, _, _, _ := st.Services()
 			_ = envs.Use(cur.Peek())
 			st.Refresh()
 		})
 	})
+}
+
+// folderName is the name of the folder a path points at: the last part
+// of it, which is what the user calls it.
+func folderName(path string) string {
+	path = strings.TrimRight(path, "/")
+	if path == "" {
+		return "还没有"
+	}
+	return filepath.Base(path)
 }
 
 // collections is the tree of the collection in use.
