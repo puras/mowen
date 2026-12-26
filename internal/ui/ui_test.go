@@ -276,6 +276,45 @@ func TestTheLoadedRequestShowsItsRows(t *testing.T) {
 	}
 }
 
+// TestTheResponseSitsUnderTheRequest checks the layout: the request is
+// written above and the response comes back below it, with a divider the
+// user can drag.
+func TestTheResponseSitsUnderTheRequest(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	// The tab of the request builder is above, the title of the response
+	// is below.
+	build, ok := tt.Find("参数")
+	if !ok {
+		t.Fatalf("找不到请求区的标签：%q", tt.Texts())
+	}
+	res, ok := tt.Find("响应")
+	if !ok {
+		t.Fatalf("找不到响应区的标题：%q", tt.Texts())
+	}
+	if res.Y <= build.Y {
+		t.Errorf("响应不在请求的下面：请求 y=%.0f，响应 y=%.0f", build.Y, res.Y)
+	}
+	// The divider takes a share of the room, and the user can drag it.
+	before := st.SplitPercent.Peek()
+	if before <= 0 || before >= 100 {
+		t.Errorf("上下分栏的比例不对：%.0f", before)
+	}
+	div, ok := tt.Find("响应分割线")
+	if !ok {
+		t.Fatalf("找不到上下分栏的分割条：%q", tt.Texts())
+	}
+	mid := div.Center()
+	tt.Drag(mid, ui.Point{X: mid.X, Y: mid.Y - 120})
+	tt.Frame()
+	after := st.SplitPercent.Peek()
+	if after >= before {
+		t.Errorf("分割条拖不动：拖之前 %.0f，拖之后 %.0f", before, after)
+	}
+}
+
 // TestTheRunTellsTheUserAtOnce checks that clicking the run button shows
 // that the run began, without waiting for the last request to come back.
 func TestTheRunTellsTheUserAtOnce(t *testing.T) {

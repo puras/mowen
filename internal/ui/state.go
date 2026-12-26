@@ -55,6 +55,10 @@ type State struct {
 	Toast   *ui.Signal[string]
 	Palette *command.State
 
+	// SplitPercent is how much of the room the request builder takes; the
+	// response takes the rest. The user drags the divider to change it.
+	SplitPercent *ui.Signal[float32]
+
 	// The tabs of the request builder.
 	Tab *ui.Signal[int]
 
@@ -136,6 +140,7 @@ func NewState(a *app.App) *State {
 	s.AIStreaming = ui.NewSignal(false)
 	s.Panel = ui.NewSignal("")
 	s.Toast = ui.NewSignal("")
+	s.SplitPercent = ui.NewSignal(float32(55))
 	s.Palette = command.NewState()
 	s.Palette.Label = "命令"
 	s.Tab = ui.NewSignal(0)

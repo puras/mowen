@@ -125,15 +125,16 @@ func toolbar(st *State) {
 	})
 }
 
-// workspace is the request builder and the response, side by side.
+// workspace is the request builder above and the response below, with a
+// divider between them the user can drag.
 func workspace(st *State) {
-	ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+	ui.SplitVerticalPercent(st.SplitPercent, func() {
 		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10), s.Padding(12))).Children(func() {
 			requestBuilder(st)
-			ui.Spacer()
 		})
+	}, func() {
 		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10), s.Padding(12))).Children(func() {
 			responsePane(st)
 		})
-	})
+	}).Reset(55).Handle(8).Label("响应分割线").Style(s.Of(s.Width(s.Fill), s.Height(s.Fill)))
 }

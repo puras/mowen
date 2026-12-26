@@ -14,7 +14,7 @@ import (
 // requestBuilder is the pane where a request is written: its method, its
 // URL, its parameters, its headers, its body and its assertions.
 func requestBuilder(st *State) {
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(10))).Children(func() {
+	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))).Children(func() {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
 			ui.Select(st.DraftMethod, []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}).
 				Style(s.Of(s.Width(120))).OnChange(func() { st.Dirty.Set(true) })
@@ -28,7 +28,10 @@ func requestBuilder(st *State) {
 			}).Disabled(func() bool { return st.Sending.Get() }).
 				OnClick(func() { st.Send(context.Background()) })
 		})
-		tabs(st)
+		// The tables can grow past the room, so they scroll.
+		ui.ScrollView().Style(styScroll).Children(func() {
+			tabs(st)
+		})
 	})
 }
 
