@@ -235,6 +235,10 @@ func (s *State) NewRequestIn(collection, folder, name string) {
 	s.Request.Set(req)
 	s.Refresh()
 	s.Selected.Set(path)
+	if folder != "" {
+		// The folder it went into is opened, so the user sees it.
+		s.Expanded.Add(folder)
+	}
 	s.Toast.Set("已建请求 " + name)
 }
 
@@ -338,6 +342,7 @@ func (s *State) DeleteEntry(collection, path string) {
 		s.Selected.Set("")
 		s.Request.Set(model.Request{})
 	}
+	s.Expanded.Delete(path)
 	s.Refresh()
 	s.Toast.Set("已删除")
 }
@@ -413,6 +418,10 @@ func (s *State) NewFolderIn(collection, parent, name string) {
 	s.Panel.Set("")
 	s.Collection.Set(collection)
 	s.Refresh()
+	if parent != "" {
+		// The folder it went into is opened, so the user sees it.
+		s.Expanded.Add(parent)
+	}
 	s.Toast.Set("已建文件夹 " + name)
 }
 

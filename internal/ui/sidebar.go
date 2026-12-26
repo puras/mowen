@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"path/filepath"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -124,8 +122,9 @@ func collectionTree(st *State) {
 				})
 				return
 			}
-			// A folder holds more, so the menu of it can make more.
-			folder := parentFolder(n.Path)
+			// A folder holds more, so the menu of it can make more, and
+			// what it makes goes inside it.
+			folder := n.Path
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
 				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Grow(1))).Label("文件夹 " + n.Name)
 			}).PopoverMenu(func(m *ui.Menu) {
@@ -142,7 +141,14 @@ func collectionTree(st *State) {
 			})
 		},
 	).Select(selected).
-		RowLabel(func(n model.TreeNode) string { return n.Name })
+		RowLabel(func(n model.TreeNode) string { return n.Name }).
+		Expanded(st.Expanded).
+		OnActivate(func(n model.TreeNode) {
+			// A double click on a folder opens it or closes it.
+			if n.Type == model.NodeFolder {
+				st.Expanded.Toggle(n.Path)
+			}
+		})
 
 	// The tree keeps what was chosen, and the request it names is opened
 	// in the builder.
@@ -156,16 +162,6 @@ func collectionTree(st *State) {
 		}
 		st.LoadRequest(st.Collection.Peek(), path)
 	})
-}
-
-// parentFolder is the folder a node of the tree sits in, empty when it
-// sits at the root of the collection.
-func parentFolder(path string) string {
-	parent := filepath.Dir(path)
-	if parent == "." || parent == "/" {
-		return ""
-	}
-	return parent
 }
 
 // findNode finds the node of a path in the tree of a collection.

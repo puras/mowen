@@ -40,6 +40,10 @@ type State struct {
 	Env          *ui.Signal[string]
 	Environments *ui.Signal[[]model.Environment]
 
+	// Expanded is what of the tree is open: the paths of the folders
+	// that show what is in them.
+	Expanded *ui.Set[string]
+
 	// The request being edited.
 	Request  *ui.Signal[model.Request]
 	Path     *ui.Signal[string]
@@ -144,6 +148,7 @@ func NewState(a *app.App) *State {
 	})
 	s.Tree = ui.NewSignalFunc([]model.TreeNode(nil), nil)
 	s.Collection = ui.NewSignal("")
+	s.Expanded = ui.NewSet[string]()
 	s.Env = ui.NewSignal("")
 	s.Environments = ui.NewSignalFunc([]model.Environment(nil), nil)
 	s.Request = ui.NewSignalFunc(model.Request{
@@ -370,6 +375,8 @@ func (s *State) OpenWorkspace() {
 // SelectCollection shows a collection in the tree.
 func (s *State) SelectCollection(name string) {
 	s.Collection.Set(name)
+	// What was open in the collection before is of no use here.
+	s.Expanded.Clear()
 	s.Refresh()
 }
 

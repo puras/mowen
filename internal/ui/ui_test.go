@@ -246,6 +246,88 @@ func TestTheRightClickMakesAThing(t *testing.T) {
 	}
 }
 
+// TestTheFolderMenuMakesItInside checks that the menu of a folder makes
+// the new thing inside that folder.
+func TestTheFolderMenuMakesItInside(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.NewFolderIn("测试", "", "示例")
+	tt.Frame()
+
+	// The right button on the folder opens its menu.
+	if err := tt.RightClick("文件夹 示例"); err != nil {
+		t.Fatalf("右键点不到文件夹：%v", err)
+	}
+	tt.Frame()
+
+	if err := tt.Click("新建文件夹"); err != nil {
+		t.Fatalf("点不到新建文件夹：%v", err)
+	}
+	tt.Frame()
+	if st.NewIn.Peek().Folder != "示例" {
+		t.Errorf("建的不是示例的子文件夹：%q", st.NewIn.Peek().Folder)
+	}
+
+	st.NameText.Set("子")
+	st.MakeNew()
+	tt.Frame()
+
+	dir := filepath.Join(st.Workspace.Peek(), "collections", "测试", "示例", "子")
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("子文件夹没有建在示例里面：%v", err)
+	}
+}
+
+// TestTheDoubleClickOpensAndClosesAFolder checks that a double click on a
+// folder opens it and closes it again.
+func TestTheDoubleClickOpensAndClosesAFolder(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.NewFolderIn("测试", "", "示例")
+	st.NewRequestIn("测试", "示例", "问候")
+	// Making a request opens the folder it went into; close it again,
+	// so the double click is what opens it here.
+	st.Expanded.Delete("示例")
+	tt.Frame()
+
+	// The folder is closed at first: the request inside it is not shown.
+	if st.Expanded.Has("示例") {
+		t.Fatal("文件夹一开始就是开着的")
+	}
+
+	// A double click on it opens it.
+	box, ok := tt.Find("文件夹 示例")
+	if !ok {
+		t.Fatalf("树里没有示例这个文件夹：%q", tt.Texts())
+	}
+	point := box.Center()
+	tt.PressButton(point, 0, 2)
+	tt.ReleaseButton(point, 0)
+	tt.Frame()
+
+	if !st.Expanded.Has("示例") {
+		t.Fatal("双击没有打开文件夹")
+	}
+	if !tt.HasText("问候") {
+		t.Errorf("打开后看不见里面的请求：%q", tt.Texts())
+	}
+
+	// And again, to close it.
+	tt.PressButton(point, 0, 2)
+	tt.ReleaseButton(point, 0)
+	tt.Frame()
+
+	if st.Expanded.Has("示例") {
+		t.Fatal("双击没有关上文件夹")
+	}
+}
+
 // TestTheRightClickRenamesAndDeletes checks the menu of the right button
 // on a request: it renames it, copies it and deletes it.
 func TestTheRightClickRenamesAndDeletes(t *testing.T) {
