@@ -28,7 +28,13 @@ func aiPane(st *State) {
 		ui.Row().Style(styRow).Children(func() {
 			ui.Select(task, []string{"docs", "assertions", "explain", "mockdata"}).Style(s.Of(s.Width(180))).
 				OnChange(func() {})
-			ui.Button(tasks[task.Peek()]).OnClick(func() { st.RunAI(context.Background(), task.Peek()) })
+			ui.Button(func() string {
+				if st.AIStreaming.Get() {
+					return "生成中…"
+				}
+				return tasks[task.Get()]
+			}).Disabled(func() bool { return st.AIStreaming.Get() }).
+				OnClick(func() { st.RunAI(context.Background(), task.Peek()) })
 			ui.Spacer()
 			ui.Show(func() bool { return st.AIStreaming.Get() }, func() {
 				ui.Text("生成中…").Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))

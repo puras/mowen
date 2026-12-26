@@ -102,10 +102,22 @@ func toolbar(st *State) {
 		ui.Text("MoWen 莫问").Style(styTitle)
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
-		ui.Button("发送").Style(s.Of(s.Background(colAccent), s.TextColor(colBackground))).
+		ui.Button(func() string {
+			if st.Sending.Get() {
+				return "发送中…"
+			}
+			return "发送"
+		}).Style(s.Of(s.Background(colAccent), s.TextColor(colBackground))).
+			Disabled(func() bool { return st.Sending.Get() }).
 			OnClick(func() { st.Send(context.Background()) })
 		ui.Button("保存").OnClick(func() { st.Save() })
-		ui.Button("跑集合").OnClick(func() { st.RunCollection(context.Background()) })
+		ui.Button(func() string {
+			if st.Running.Get() {
+				return "跑集合中…"
+			}
+			return "跑集合"
+		}).Disabled(func() bool { return st.Running.Get() }).
+			OnClick(func() { st.RunCollection(context.Background()) })
 		ui.Button("AI").OnClick(func() { st.Panel.Set("ai") })
 		ui.Button("导入导出").OnClick(func() { st.Panel.Set("import") })
 		ui.Button("历史").OnClick(func() { st.Panel.Set("history") })

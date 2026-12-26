@@ -172,7 +172,7 @@ func (r Requests) New(collection, folder, name string) (model.Request, error) {
 	req := model.Request{
 		Name:   name,
 		Method: "GET",
-		URL:    "https://",
+		URL:    "",
 		Body:   model.Body{Type: model.BodyNone},
 		Auth:   model.Auth{Type: model.AuthNone},
 	}

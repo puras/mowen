@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"mowen/internal/assert"
@@ -26,7 +27,7 @@ func (h HTTP) Send(ctx context.Context, req model.Request) (model.SendResult, er
 	scope := h.App.scope(h.App.currentEnv())
 	result, err := httpclient.Send(ctx, req, scope, opts)
 	if err != nil {
-		return model.SendResult{Response: result.Response}, err
+		return model.SendResult{Response: result.Response}, errors.New("请求发不出去：" + err.Error())
 	}
 	h.App.store.AppendHistory(model.HistoryItem{
 		Time:    time.Now().UTC().Format(time.RFC3339),

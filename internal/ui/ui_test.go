@@ -89,6 +89,7 @@ func TestSendShowsTheResponse(t *testing.T) {
 // TestSaveAndReload saves a request and opens it again, to check that the
 // builder and the workspace agree.
 func TestSaveAndReload(t *testing.T) {
+
 	st := newTestState(t)
 
 	col := "测试集合"
@@ -273,4 +274,76 @@ func TestTheLoadedRequestShowsItsRows(t *testing.T) {
 	if st.Params.Peek()[0].ID == st.Params.Peek()[1].ID {
 		t.Error("两行的编号一样")
 	}
+}
+
+// TestTheRunTellsTheUserAtOnce checks that clicking the run button shows
+// that the run began, without waiting for the last request to come back.
+func TestTheRunTellsTheUserAtOnce(t *testing.T) {
+	// A server that answers only when the test says so, so the run is
+	// still going when the window is looked at.
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.NewRequest("问候", "")
+	st.DraftURL.Set(srv.URL + "/ping")
+	st.Save()
+
+	// A click on the button of the toolbar.
+	if err := tt.Click("跑集合"); err != nil {
+		t.Fatalf("点不到跑集合按钮：%v", err)
+	}
+	tt.Frame()
+
+	if !st.Running.Peek() {
+		t.Error("点了之后没有开始跑")
+	}
+	if st.Panel.Peek() != "runner" {
+		t.Errorf("结果面板没有立刻打开：%q", st.Panel.Peek())
+	}
+	if !tt.HasText("运行中") {
+		t.Errorf("窗口没有说它在跑：%q", tt.Texts())
+	}
+	if !tt.HasText("跑集合中") {
+		t.Errorf("按钮没有说它在跑：%q", tt.Texts())
+	}
+	close(release)
+}
+
+// TestTheSendTellsTheUserAtOnce checks that clicking the send button shows
+// that the request is on its way.
+func TestTheSendTellsTheUserAtOnce(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	// A server that answers only when the test says so, so the request is
+	// still on its way when the window is looked at.
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	st.DraftURL.Set(srv.URL + "/ping")
+	if err := tt.Click("发送"); err != nil {
+		t.Fatalf("点不到发送按钮：%v", err)
+	}
+	tt.Frame()
+
+	if !st.Sending.Peek() {
+		t.Error("点了之后没有开始发")
+	}
+	if !tt.HasText("发送中") {
+		t.Errorf("窗口没有说它在发：%q", tt.Texts())
+	}
+	close(release)
 }

@@ -43,6 +43,7 @@ type State struct {
 	// The runner.
 	Report  *ui.Signal[model.RunReport]
 	Results *ui.Signal[[]model.RunResult]
+	Pending *ui.Signal[[]model.RunResult]
 	Running *ui.Signal[bool]
 
 	// The AI.
@@ -129,6 +130,7 @@ func NewState(a *app.App) *State {
 	s.History = ui.NewSignalFunc([]model.HistoryItem(nil), nil)
 	s.Report = ui.NewSignalFunc(model.RunReport{}, nil)
 	s.Results = ui.NewSignalFunc([]model.RunResult(nil), nil)
+	s.Pending = ui.NewSignalFunc([]model.RunResult(nil), nil)
 	s.Running = ui.NewSignal(false)
 	s.AIOutput = ui.NewSignal("")
 	s.AIStreaming = ui.NewSignal(false)
@@ -434,18 +436,37 @@ func (s *State) Send(ctx context.Context) {
 func (s *State) RunCollection(ctx context.Context) {
 	_, _, _, _, _, runner, _, _, _ := s.Services()
 	col := s.Collection.Peek()
+	if col == "" {
+		s.Toast.Set("先选一个集合")
+		return
+	}
+	// The panel opens right away, so the user sees the run begin instead of
+	// waiting for the last request to come back.
 	s.Running.Set(true)
+	s.Results.Set(nil)
+	s.Pending.Set(nil)
+	s.Report.Set(model.RunReport{})
+	s.Panel.Set("runner")
 	go func() {
+		// The requests to run are known before the first answer comes
+		// back, so the window can say what it is about to do.
+		if entries, err := runner.Entries(col, ""); err == nil {
+			pending := make([]model.RunResult, 0, len(entries))
+			for _, e := range entries {
+				pending = append(pending, model.RunResult{Name: e.Name, Path: e.Path})
+			}
+			s.Post(func() { s.Pending.Set(pending) })
+		}
 		report, err := runner.Run(ctx, col, "")
 		s.Post(func() {
 			s.Running.Set(false)
+			s.Pending.Set(nil)
 			if err != nil {
 				s.Toast.Set("运行失败：" + err.Error())
 				return
 			}
 			s.Report.Set(report)
 			s.Results.Set(report.Results)
-			s.Panel.Set("runner")
 			s.Toast.Set(fmt.Sprintf("跑完 %d 条，通过 %d 条", report.Total, report.Passed))
 		})
 	}()

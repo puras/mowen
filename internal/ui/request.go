@@ -20,7 +20,13 @@ func requestBuilder(st *State) {
 				Style(s.Of(s.Width(120))).OnChange(func() { st.Dirty.Set(true) })
 			ui.TextInput(st.DraftURL).Style(styInput).Placeholder("https://api.example.com/path").
 				OnChange(func() { st.Dirty.Set(true) })
-			ui.PrimaryButton("发送").OnClick(func() { st.Send(context.Background()) })
+			ui.PrimaryButton(func() string {
+				if st.Sending.Get() {
+					return "发送中…"
+				}
+				return "发送"
+			}).Disabled(func() bool { return st.Sending.Get() }).
+				OnClick(func() { st.Send(context.Background()) })
 		})
 		tabs(st)
 	})

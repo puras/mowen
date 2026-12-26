@@ -141,6 +141,9 @@ func runnerPane(st *State) {
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
 		paneHeader(st, "运行结果")
 		ui.Row().Style(styRow).Children(func() {
+			ui.Show(func() bool { return st.Running.Get() }, func() {
+				ui.Text("运行中…").Style(s.Of(s.FontSize(13), s.TextColor(colAccent)))
+			})
 			ui.Text(func() string {
 				r := report.Get()
 				return itoa(r.Total) + " 条，通过 " + itoa(r.Passed) + " 条，失败 " + itoa(r.Failed) + " 条"
@@ -152,13 +155,34 @@ func runnerPane(st *State) {
 				ui.Current().Clipboard().SetText(md)
 				st.Toast.Set("已复制")
 			})
-			ui.Button("重新运行").OnClick(func() { st.RunCollection(context.Background()) })
+			ui.Button(func() string {
+				if st.Running.Get() {
+					return "重新运行中…"
+				}
+				return "重新运行"
+			}).Disabled(func() bool { return st.Running.Get() }).
+				OnClick(func() { st.RunCollection(context.Background()) })
 		})
 		ui.ScrollView().Style(styScroll).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
-				ui.For(st.Results, func(r model.RunResult) string { return r.Path }, func(r model.RunResult) {
+				// While the run is on, the requests it is about to send are
+				// listed, so the window shows the work instead of waiting
+				// for the last answer.
+				ui.For(func() []model.RunResult {
+					if st.Running.Get() {
+						if p := st.Pending.Peek(); len(p) > 0 {
+							return p
+						}
+					}
+					return st.Results.Peek()
+				}, func(r model.RunResult) string { return r.Path }, func(r model.RunResult) {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-						ui.Text(resultMark(r.OK)).Style(s.Of(s.TextColor(passedColor(r.OK)), s.Width(16)))
+						ui.Text(func() string {
+							if st.Running.Get() && st.Pending.Peek() != nil {
+								return "·"
+							}
+							return resultMark(r.OK)
+						}).Style(s.Of(s.TextColor(passedColor(r.OK)), s.Width(16)))
 						ui.Text(r.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText)))
 						ui.Text(r.Error).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted)))
 					})
