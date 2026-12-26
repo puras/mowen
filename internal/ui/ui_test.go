@@ -668,6 +668,79 @@ func TestTheStatusBarStaysPut(t *testing.T) {
 	}
 }
 
+// TestTheStatusBarSaysWhereTheRequestIs checks that the left of the
+// status bar follows the request that is open: it says the collection
+// and the path of it, not the collection alone.
+func TestTheStatusBarSaysWhereTheRequestIs(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("甲")
+	st.NewRequestIn("甲", "", "问候")
+	tt.Frame()
+
+	// Open the request: the bar says where it lives.
+	st.LoadRequest("甲", "问候.json")
+	tt.Frame()
+	if !tt.HasText("甲/问候.json") {
+		t.Fatalf("状态栏没有说请求在哪里：%q", tt.Texts())
+	}
+
+	// Open another one, and the bar follows.
+	st.NewCollection("乙")
+	st.NewRequestIn("乙", "", "再见")
+	tt.Frame()
+	st.LoadRequest("乙", "再见.json")
+	tt.Frame()
+	if !tt.HasText("乙/再见.json") {
+		t.Fatalf("状态栏没有跟着换：%q", tt.Texts())
+	}
+	if tt.HasText("甲/问候.json") {
+		t.Errorf("状态栏还在说上一个请求：%q", tt.Texts())
+	}
+}
+
+// TestTheSendAndSaveAreByTheAddress checks that the send and the save
+// buttons sit by the address of the request, where the request is
+// written, and not up in the corner of the window.
+func TestTheSendAndSaveAreByTheAddress(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	addr, ok := tt.Find("请求地址")
+	if !ok {
+		t.Fatalf("窗口里没有地址框：%q", tt.Texts())
+	}
+	send, ok := tt.Find("发送")
+	if !ok {
+		t.Fatalf("窗口里没有发送按钮：%q", tt.Texts())
+	}
+	save, ok := tt.Find("保存")
+	if !ok {
+		t.Fatalf("窗口里没有保存按钮：%q", tt.Texts())
+	}
+
+	// Both are to the right of the address, on its line.
+	if send.Center().X < addr.Center().X {
+		t.Errorf("发送按钮不在地址右边：地址 %v，发送 %v", addr.Center(), send.Center())
+	}
+	if save.Center().X < addr.Center().X {
+		t.Errorf("保存按钮不在地址右边：地址 %v，保存 %v", addr.Center(), save.Center())
+	}
+	if save.Center().X > send.Center().X {
+		t.Errorf("保存按钮跑到了发送按钮后面：保存 %v，发送 %v", save.Center(), send.Center())
+	}
+	// The same line: the corner of the window is above the builder.
+	corner, ok := tt.Find("跑集合")
+	if !ok {
+		t.Fatalf("窗口里没有跑集合按钮：%q", tt.Texts())
+	}
+	if send.Center().Y <= corner.Center().Y {
+		t.Errorf("发送按钮还在右上角，没有挪到地址旁边：发送 %v，右上角 %v", send.Center(), corner.Center())
+	}
+}
+
 // TestTheCommandsAreThere checks that the palette of the window has the
 // commands of the app.
 func TestTheCommandsAreThere(t *testing.T) {

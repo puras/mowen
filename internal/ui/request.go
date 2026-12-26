@@ -26,7 +26,11 @@ func requestBuilder(st *State) {
 			ui.Select(st.DraftMethod, []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}).
 				Style(s.Of(s.Width(120))).OnChange(func() { st.Dirty.Set(true) })
 			ui.TextInput(st.DraftURL).Style(styInput).Placeholder("https://api.example.com/path").
+				Label("请求地址").
 				OnChange(func() { st.Dirty.Set(true) })
+			// Save and send sit right by the address, where the
+			// request is written, not up in the corner.
+			ui.Button("保存").OnClick(func() { st.Save() })
 			ui.PrimaryButton(func() string {
 				if st.Sending.Get() {
 					return "发送中…"

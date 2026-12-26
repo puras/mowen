@@ -114,15 +114,20 @@ func toast(st *State) {
 
 // statusWhere says where the request being edited is: the collection it
 // is in and its path in it.
+//
+// It reads the signals with Get, so the text follows them: open another
+// request and the place in the bar follows it. Peek would read the value
+// without subscribing, and the text would stay at whatever it was when
+// the window opened.
 func statusWhere(st *State) string {
-	path := st.Path.Peek()
+	path := st.Path.Get()
 	if path == "" {
-		if col := st.Collection.Peek(); col != "" {
+		if col := st.Collection.Get(); col != "" {
 			return "集合 " + col
 		}
 		return ""
 	}
-	col := st.RequestCollection.Peek()
+	col := st.RequestCollection.Get()
 	if col == "" {
 		return path
 	}
@@ -170,15 +175,6 @@ func toolbar(st *State) {
 		ui.Text("MoWen 莫问").Style(styTitle)
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
-		ui.Button(func() string {
-			if st.Sending.Get() {
-				return "发送中…"
-			}
-			return "发送"
-		}).Style(s.Of(s.Background(colAccent), s.TextColor(colBackground))).
-			Disabled(func() bool { return st.Sending.Get() }).
-			OnClick(func() { st.Send(context.Background()) })
-		ui.Button("保存").OnClick(func() { st.Save() })
 		ui.Button(func() string {
 			if st.Running.Get() {
 				return "跑集合中…"
