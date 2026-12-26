@@ -14,7 +14,10 @@ func sidebar(st *State) {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8))).Children(func() {
 			ui.Text("工作区").Style(styLabel)
 			ui.Spacer()
-			ui.Text(st.Workspace).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted))).Label("工作区路径")
+			// The path is there to be read, and to be clicked: the way
+			// into the place where the workspace is changed.
+			ui.Text(st.Workspace).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted), s.Cursor(s.CursorPointer))).
+				Label("工作区路径").OnClick(func() { st.Panel.Set("settings") })
 		})
 		envPicker(st)
 		ui.Divider()

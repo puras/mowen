@@ -99,6 +99,15 @@ func (w Workspace) DefaultPath() (string, error) {
 	return filepath.Join(home, "mowen"), nil
 }
 
+// Exists tells whether there is something at the path.
+func (w Workspace) Exists(path string) bool {
+	if path == "" {
+		return false
+	}
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 // OpenDefault opens a workspace in the home directory of the user.
 func (w Workspace) OpenDefault() (string, error) {
 	home, err := os.UserHomeDir()

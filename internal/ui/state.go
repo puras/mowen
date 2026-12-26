@@ -366,6 +366,13 @@ func (s *State) OpenWorkspace() {
 		s.Panel.Set("welcome")
 		return
 	}
+	if !w.Exists(path) {
+		// The workspace of the last session is gone. Do not make a new
+		// one behind the back of the user: ask again.
+		s.Toast.Set("上次的工作区不在了，重新挑一个吧")
+		s.Panel.Set("welcome")
+		return
+	}
 	if err := w.Open(path); err != nil {
 		s.Toast.Set("打不开工作区：" + err.Error())
 		return
