@@ -68,9 +68,12 @@ type State struct {
 	AIStreaming *ui.Signal[bool]
 
 	// The panels the user opens.
-	Panel   *ui.Signal[string] // "", "settings", "runner", "ai", "import", "history", "env", "new"
+	Panel   *ui.Signal[string] // "", "settings", "runner", "ai", "import", "history", "env", "new", "welcome"
 	Toast   *ui.Signal[string]
 	Palette *command.State
+
+	// WelcomeName is the name the user gives the first workspace.
+	WelcomeName *ui.Signal[string]
 
 	// SplitPercent is how much of the room the request builder takes; the
 	// response takes the rest. The user drags the divider to change it.
@@ -143,6 +146,7 @@ func (s *State) setContext(c *ui.Context) {
 func NewState(a *app.App) *State {
 	s := &State{App: a}
 	s.Workspace = ui.NewSignal("")
+	s.WelcomeName = ui.NewSignal("mowen")
 	s.Collections = ui.NewSignalFunc([]string(nil), func(a, b []string) bool {
 		return strings.Join(a, "\x00") == strings.Join(b, "\x00")
 	})
@@ -351,25 +355,64 @@ func (s *State) Refresh() {
 	}
 }
 
-// OpenWorkspace opens the workspace of the last session, or the default
-// one in the home directory, and seeds it when it is empty.
+// OpenWorkspace opens the workspace of the last session. When there is
+// none, the app asks the user to make one instead of making a default
+// behind their back.
 func (s *State) OpenWorkspace() {
 	w, _, _, _, _, _, _, _, _ := s.Services()
 	path := w.LastWorkspace()
 	if path == "" {
-		var err error
-		path, err = w.OpenDefault()
-		if err != nil {
-			s.Toast.Set("打不开工作区：" + err.Error())
-			return
-		}
-	} else if err := w.Open(path); err != nil {
+		// Nothing yet: the welcome panel asks the user what they want.
+		s.Panel.Set("welcome")
+		return
+	}
+	if err := w.Open(path); err != nil {
 		s.Toast.Set("打不开工作区：" + err.Error())
 		return
 	}
 	_ = w.Remember()
 	s.Workspace.Set(w.Root())
 	s.Refresh()
+}
+
+// CreateWorkspace makes a new workspace with the name the user gave it.
+// The workspace is empty, unless the user asked for the sample one.
+func (s *State) CreateWorkspace(sample bool) {
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	path, err := w.HomePath(s.WelcomeName.Peek())
+	if err != nil {
+		s.Toast.Set("不知道工作区放哪：" + err.Error())
+		return
+	}
+	if err := w.Create(path, sample); err != nil {
+		s.Toast.Set("建不了工作区：" + err.Error())
+		return
+	}
+	_ = w.Remember()
+	s.Workspace.Set(w.Root())
+	s.Panel.Set("")
+	s.Refresh()
+	s.Toast.Set("工作区好了：" + w.Root())
+}
+
+// OpenExistingWorkspace asks the user for a workspace folder and opens
+// it.
+func (s *State) OpenExistingWorkspace() {
+	w, _, _, _, _, _, _, _, desktop := s.Services()
+	path, err := desktop.ChooseWorkspace(context.Background())
+	if err != nil {
+		s.Toast.Set("打不开：" + err.Error())
+		return
+	}
+	if err := w.Open(path); err != nil {
+		s.Toast.Set("打不开：" + err.Error())
+		return
+	}
+	_ = w.Remember()
+	s.Workspace.Set(w.Root())
+	s.Panel.Set("")
+	s.Refresh()
+	s.Toast.Set("工作区：" + w.Root())
 }
 
 // SelectCollection shows a collection in the tree.

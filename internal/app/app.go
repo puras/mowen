@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,53 @@ func (w Workspace) Open(path string) error {
 		return err
 	}
 	return w.App.store.Seed()
+}
+
+// Create makes a new workspace at the path, empty: nothing is put in it
+// but its folders, so what is in it is what the user makes.
+func (w Workspace) Create(path string, sample bool) error {
+	if path == "" {
+		return errors.New("没有指定工作区")
+	}
+	if _, err := os.Stat(path); err == nil {
+		entries, err := os.ReadDir(path)
+		if err == nil && len(entries) > 0 {
+			return fmt.Errorf("%s 里已经有东西了", path)
+		}
+	}
+	if err := w.App.store.Open(path); err != nil {
+		return err
+	}
+	if !sample {
+		return nil
+	}
+	return w.App.store.Seed()
+}
+
+// HomePath is where a new workspace goes when the user names it: in the
+// home directory of the user, unless the name is a path of its own.
+func (w Workspace) HomePath(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("还没有名字")
+	}
+	if filepath.IsAbs(name) {
+		return name, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, name), nil
+}
+
+// DefaultPath is the workspace the app would open when there is none.
+func (w Workspace) DefaultPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, "mowen"), nil
 }
 
 // OpenDefault opens a workspace in the home directory of the user.

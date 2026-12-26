@@ -43,10 +43,17 @@ func View(st *State) func() {
 		confirmBox(st)
 
 		ui.Column().Style(styApp).Children(func() {
-			toolbar(st)
+			ui.Show(func() bool { return st.Panel.Get() != "welcome" }, func() {
+				toolbar(st)
+			})
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-				sidebar(st)
+				ui.Show(func() bool { return st.Panel.Get() != "welcome" }, func() {
+					sidebar(st)
+				})
 				ui.Column().Style(styPanel).Children(func() {
+					ui.Show(func() bool { return st.Panel.Get() == "welcome" }, func() {
+						welcomePane(st)
+					})
 					ui.Show(func() bool { return st.Panel.Get() == "" }, func() {
 						workspace(st)
 					})

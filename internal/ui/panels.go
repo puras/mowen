@@ -104,21 +104,8 @@ func settingsPane(st *State) {
 					ui.Text(st.Workspace).Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
 				})
 				ui.Row().Style(styRow).Children(func() {
-					ui.Button("打开工作区…").OnClick(func() {
-						_, _, _, _, _, _, _, _, desktop := st.Services()
-						path, err := desktop.ChooseWorkspace(context.Background())
-						if err != nil {
-							st.Toast.Set("打不开：" + err.Error())
-							return
-						}
-						if err := w.Open(path); err != nil {
-							st.Toast.Set("打不开：" + err.Error())
-							return
-						}
-						_ = w.Remember()
-						st.Workspace.Set(w.Root())
-						st.Refresh()
-					})
+					ui.Button("打开工作区…").OnClick(func() { st.OpenExistingWorkspace() })
+					ui.Button("新建工作区…").OnClick(func() { st.Panel.Set("welcome") })
 					ui.Button("回到主界面").OnClick(func() { st.Panel.Set("") })
 				})
 			})

@@ -246,6 +246,53 @@ func TestTheRightClickMakesAThing(t *testing.T) {
 	}
 }
 
+// TestTheFirstRunAsksForAWorkspace checks that the app asks for a
+// workspace instead of making a default one behind the back of the user.
+func TestTheFirstRunAsksForAWorkspace(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	// The welcome panel says what a workspace is and offers to make one.
+	st.Panel.Set("welcome")
+	tt.Frame()
+	if !tt.HasText("还没有工作区") {
+		t.Errorf("没有问要不要建工作区：%q", tt.Texts())
+	}
+	if !tt.HasText("创建工作区") {
+		t.Errorf("没有建工作区的入口：%q", tt.Texts())
+	}
+
+	// The workspace of the user is not touched by the test.
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skipf("没有主目录：%v", err)
+	}
+	marker := filepath.Join(home, ".mowen", "workspace")
+	old, _ := os.ReadFile(marker)
+	defer func() { _ = os.WriteFile(marker, old, 0o644) }()
+
+	// Making a workspace puts it where the user said, and leaves it empty.
+	dir := filepath.Join(t.TempDir(), "我的工作区")
+	st.WelcomeName.Set(dir)
+	st.CreateWorkspace(false)
+	tt.Frame()
+
+	if st.Panel.Peek() != "" {
+		t.Errorf("建好工作区后没有回到主界面：%q", st.Panel.Peek())
+	}
+	if st.Workspace.Peek() != dir {
+		t.Errorf("打开的不是新建的工作区：%q", st.Workspace.Peek())
+	}
+	collections := filepath.Join(dir, "collections")
+	entries, err := os.ReadDir(collections)
+	if err != nil {
+		t.Fatalf("工作区没有建好：%v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("新工作区里不该有东西：%v", entries)
+	}
+}
+
 // TestTheFolderMenuMakesItInside checks that the menu of a folder makes
 // the new thing inside that folder.
 func TestTheFolderMenuMakesItInside(t *testing.T) {

@@ -24,6 +24,62 @@ func newApp(t *testing.T) *App {
 	return a
 }
 
+// TestCreateMakesAnEmptyWorkspace checks that a new workspace is empty,
+// and that the app does not write over what is already there.
+func TestCreateMakesAnEmptyWorkspace(t *testing.T) {
+	a := New()
+	w := Workspace{App: a}
+	dir := filepath.Join(t.TempDir(), "新工作区")
+	if err := w.Create(dir, false); err != nil {
+		t.Fatalf("建工作区失败：%v", err)
+	}
+	collections := filepath.Join(dir, "collections")
+	entries, err := os.ReadDir(collections)
+	if err != nil {
+		t.Fatalf("工作区没有建好：%v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("新工作区里不该有东西：%v", entries)
+	}
+
+	// A workspace that has something in it is not written over.
+	if err := os.WriteFile(filepath.Join(dir, "有的东西"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("写文件失败：%v", err)
+	}
+	if err := w.Create(dir, false); err == nil {
+		t.Error("往有东西的目录里建工作区，应该拦下来")
+	}
+}
+
+// TestHomePathPutsANewWorkspaceInTheHome checks where a new workspace
+// goes when the user gives it a name.
+func TestHomePathPutsANewWorkspaceInTheHome(t *testing.T) {
+	a := New()
+	w := Workspace{App: a}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skipf("没有主目录：%v", err)
+	}
+	path, err := w.HomePath("mowen")
+	if err != nil {
+		t.Fatalf("算路径失败：%v", err)
+	}
+	if path != filepath.Join(home, "mowen") {
+		t.Errorf("工作区该放在主目录里：%q", path)
+	}
+	// A full path is taken as it is.
+	path, err = w.HomePath("/tmp/工作区")
+	if err != nil {
+		t.Fatalf("算路径失败：%v", err)
+	}
+	if path != "/tmp/工作区" {
+		t.Errorf("全路径不该被改：%q", path)
+	}
+	if _, err := w.HomePath("  "); err == nil {
+		t.Error("没有名字时该拦下来")
+	}
+}
+
 func TestSeedCreatesTheSampleCollectionAndEnvironment(t *testing.T) {
 	a := newApp(t)
 	if err := a.store.Seed(); err != nil {
