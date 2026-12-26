@@ -54,6 +54,11 @@ type State struct {
 	Missing  *ui.Signal[[]string]
 	Sending  *ui.Signal[bool]
 
+	// RequestCollection is the collection the request being edited is
+	// in. It is not always the collection in use: the tree shows them
+	// all at once, and the request the user opens may be in another.
+	RequestCollection *ui.Signal[string]
+
 	// The history.
 	History *ui.Signal[[]model.HistoryItem]
 
@@ -162,6 +167,7 @@ func NewState(a *app.App) *State {
 	}, nil)
 	s.Path = ui.NewSignal("")
 	s.Selected = ui.NewSignal("")
+	s.RequestCollection = ui.NewSignal("")
 	s.Dirty = ui.NewSignal(false)
 	s.Response = ui.NewSignalFunc(model.Response{}, nil)
 	s.Asserts = ui.NewSignalFunc([]model.AssertionResult(nil), nil)
@@ -341,18 +347,29 @@ func (s *State) Refresh() {
 	s.Environments.Set(envs.List())
 	s.History.Set(hist.List())
 	s.Env.Set(envs.Current())
+	// The tree holds every collection: they are its roots.
+	if tree, err := w.TreeAll(); err == nil {
+		s.Tree.Set(tree)
+	}
 	col := s.Collection.Peek()
+	if col != "" && !contains(cols, col) {
+		// The collection in use is gone: another one takes its place.
+		col = ""
+	}
 	if col == "" && len(cols) > 0 {
 		col = cols[0]
 		s.Collection.Set(col)
 	}
-	if col != "" {
-		tree, err := w.Tree(col)
-		if err != nil {
-			tree = nil
+}
+
+// contains says whether the list holds the name.
+func contains(list []string, name string) bool {
+	for _, n := range list {
+		if n == name {
+			return true
 		}
-		s.Tree.Set(tree)
 	}
+	return false
 }
 
 // OpenWorkspace opens the workspace of the last session. When there is
@@ -380,6 +397,7 @@ func (s *State) OpenWorkspace() {
 	_ = w.Remember()
 	s.Workspace.Set(w.Root())
 	s.Refresh()
+	s.expandAll()
 }
 
 // ChooseWorkspaceFolder asks the user for a folder and puts its path in
@@ -414,6 +432,7 @@ func (s *State) CreateWorkspace(sample bool) {
 	s.Workspace.Set(w.Root())
 	s.Panel.Set("")
 	s.Refresh()
+	s.expandAll()
 	s.Toast.Set("工作区好了：" + w.Root())
 }
 
@@ -434,15 +453,32 @@ func (s *State) OpenExistingWorkspace() {
 	s.Workspace.Set(w.Root())
 	s.Panel.Set("")
 	s.Refresh()
+	s.expandAll()
 	s.Toast.Set("工作区：" + w.Root())
 }
 
-// SelectCollection shows a collection in the tree.
+// expandAll opens every collection of the tree: what is in them is
+// what the user came to see.
+func (s *State) expandAll() {
+	for _, c := range s.Collections.Peek() {
+		s.Expanded.Add(c)
+	}
+}
+
+// SelectCollection takes a collection as the one in use. What is open
+// in the other collections stays open: the tree shows them all.
 func (s *State) SelectCollection(name string) {
 	s.Collection.Set(name)
-	// What was open in the collection before is of no use here.
-	s.Expanded.Clear()
 	s.Refresh()
+}
+
+// nodeKey tells two nodes of the tree apart: the collection a node is
+// in, and its path in it.
+func nodeKey(collection, path string) string {
+	if collection == path {
+		return collection
+	}
+	return collection + "/" + path
 }
 
 // LoadRequest opens a request of the tree in the builder.
@@ -455,7 +491,8 @@ func (s *State) LoadRequest(collection, path string) {
 	}
 	s.Request.Set(req)
 	s.Path.Set(path)
-	s.Selected.Set(path)
+	s.RequestCollection.Set(collection)
+	s.Selected.Set(nodeKey(collection, path))
 	s.DraftMethod.Set(req.Method)
 	s.DraftURL.Set(req.URL)
 	s.DraftBody.Set(req.Body.Content)
@@ -503,10 +540,14 @@ func (s *State) Collect() model.Request {
 	return s.Request.Peek()
 }
 
-// Save writes the request being edited to the workspace.
+// Save writes the request being edited to the workspace. It goes to
+// the collection the request is in, not to the collection in use.
 func (s *State) Save() {
 	_, reqs, _, _, _, _, _, _, _ := s.Services()
-	col := s.Collection.Peek()
+	col := s.RequestCollection.Peek()
+	if col == "" {
+		col = s.Collection.Peek()
+	}
 	path := s.Path.Peek()
 	if path == "" {
 		s.Toast.Set("这个请求还没有保存路径")

@@ -69,69 +69,61 @@ func folderName(path string) string {
 	return filepath.Base(path)
 }
 
-// collections is the tree of the collection in use.
+// collections is the tree of the workspace: the collections are its
+// roots, and what is in a collection hangs under it.
 func collections(st *State) {
-	ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Gap(8))).Children(func() {
-		ui.Text("集合").Style(styLabel)
-		ui.Spacer()
-		ui.Text(st.Collection).Style(s.Of(s.FontSize(11), s.TextColor(colAccent))).Label("当前集合")
-		// The plus is there when there is a collection to put things in.
-		// It is made and unmade as the collection in use changes.
-		ui.Show(func() bool { return st.Collection.Get() != "" }, func() {
-			addButton(st)
-		})
-	})
 	ui.ScrollView().Style(styScroll).Children(func() {
-		cols := st.Collections
 		// A workspace that is new is empty: say so, and say what to do.
 		ui.Show(func() bool { return len(st.Collections.Get()) == 0 }, func() {
-			ui.Text("还没有集合。点上面的「新建集合」。").
-				Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(2, 0)))
+			ui.Text("还没有集合。点下面的「新建集合」。").
+				Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(8, 10)))
 		})
-		ui.For(cols, func(c string) string { return c }, func(c string) {
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
-				ui.Text(c).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(colText), s.Grow(1), s.Cursor(s.CursorPointer))).
-					Label("集合 " + c).
-					OnClick(func() { st.SelectCollection(c) })
-			}).PopoverMenu(func(m *ui.Menu) {
-				m.Item("新建请求").OnClick(func() { st.AskNew(c, "", "request") })
-				m.Item("新建文件夹").OnClick(func() { st.AskNew(c, "", "folder") })
-				m.Separator()
-				m.Item("删除集合").Danger().OnClick(func() {
-					st.AskConfirm("删掉集合「"+c+"」和里面的所有东西？", func() {
-						st.DeleteCollection(c)
-					})
-				})
-			})
-		})
-		ui.Divider()
 		collectionTree(st)
 	})
 }
 
-// addButton is the little plus at the right of the collection in use: it
-// makes a request or a folder right there, where the user is looking.
-func addButton(st *State) {
-	menu := func(m *ui.Menu) {
-		col := st.Collection.Peek()
-		m.Item("新建请求").OnClick(func() { st.AskNew(col, "", "request") })
-		m.Item("新建文件夹").OnClick(func() { st.AskNew(col, "", "folder") })
-	}
-	ui.Button("+").Label("在当前集合里新建").
-		Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(2, 6))).
-		PopoverMenuButton(menu)
+// collectionRow is the row of a collection: it is the root of its part
+// of the tree, and it is told apart from what is in it.
+func collectionRow(st *State, n model.TreeNode) {
+	name := n.Name
+	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+		ui.Text("▣").Style(s.Of(s.FontSize(12), s.TextColor(colAccent)))
+		ui.Text(name).Style(s.Of(
+			s.FontSize(13),
+			s.FontWeight(s.Semibold),
+			s.TextColor(colText),
+			// The collection in use is the one that is lit.
+			s.When(func() bool { return st.Collection.Get() == name }, s.TextColor(colAccent)),
+			s.Grow(1),
+		)).Label("集合 " + name)
+	}).PopoverMenu(func(m *ui.Menu) {
+		m.Item("新建请求").OnClick(func() { st.AskNew(name, "", "request") })
+		m.Item("新建文件夹").OnClick(func() { st.AskNew(name, "", "folder") })
+		m.Separator()
+		m.Item("删除集合").Danger().OnClick(func() {
+			st.AskConfirm("删掉集合「"+name+"」和里面的所有东西？", func() {
+				st.DeleteCollection(name)
+			})
+		})
+	})
 }
 
-// collectionTree is the tree of the requests of the collection in use.
-// Choosing a request in it opens that request in the builder.
+// collectionTree is the tree of the workspace: the collections are its
+// roots, and what is in a collection hangs under it. Choosing a request
+// in it opens that request in the builder.
 func collectionTree(st *State) {
 	tree := st.Tree
 	selected := st.Selected
 	ui.Tree(tree,
-		func(n model.TreeNode) string { return n.Path },
+		func(n model.TreeNode) string { return nodeKey(n.Collection, n.Path) },
 		func(n model.TreeNode) []model.TreeNode { return n.Children },
 		func(n model.TreeNode, row ui.TreeRow) {
-			col := st.Collection.Peek()
+			if n.Type == model.NodeCollection {
+				collectionRow(st, n)
+				return
+			}
+			// What is in a collection knows the collection it is in.
+			col := n.Collection
 			if n.Type == model.NodeRequest {
 				ui.Row().Style(s.Gap(8)).Children(func() {
 					ui.Text(n.Method).Style(s.Of(s.FontSize(10), s.TextColor(methodColor(n.Method)), s.Width(44)))
@@ -170,33 +162,41 @@ func collectionTree(st *State) {
 		RowLabel(func(n model.TreeNode) string { return n.Name }).
 		Expanded(st.Expanded).
 		OnActivate(func(n model.TreeNode) {
-			// A double click on a folder opens it or closes it.
-			if n.Type == model.NodeFolder {
-				st.Expanded.Toggle(n.Path)
+			// A double click on a folder or a collection opens it or
+			// closes it.
+			if n.Type == model.NodeFolder || n.Type == model.NodeCollection {
+				st.Expanded.Toggle(nodeKey(n.Collection, n.Path))
 			}
 		})
 
-	// The tree keeps what was chosen, and the request it names is opened
-	// in the builder.
-	ui.Watch(selected.Get, func(path, prev string) {
-		if path == "" || path == prev {
+	// The tree keeps what was chosen: a collection becomes the one in
+	// use, a request is opened in the builder.
+	ui.Watch(selected.Get, func(key, prev string) {
+		if key == "" || key == prev {
 			return
 		}
-		node := findNode(st.Tree.Peek(), path)
-		if node == nil || node.Type != model.NodeRequest {
+		node := findNode(st.Tree.Peek(), key)
+		if node == nil {
 			return
 		}
-		st.LoadRequest(st.Collection.Peek(), path)
+		if node.Type == model.NodeCollection {
+			st.SelectCollection(node.Name)
+			return
+		}
+		if node.Type != model.NodeRequest {
+			return
+		}
+		st.LoadRequest(node.Collection, node.Path)
 	})
 }
 
-// findNode finds the node of a path in the tree of a collection.
-func findNode(nodes []model.TreeNode, path string) *model.TreeNode {
+// findNode finds the node of a key in the tree.
+func findNode(nodes []model.TreeNode, key string) *model.TreeNode {
 	for i := range nodes {
-		if nodes[i].Path == path {
+		if nodeKey(nodes[i].Collection, nodes[i].Path) == key {
 			return &nodes[i]
 		}
-		if found := findNode(nodes[i].Children, path); found != nil {
+		if found := findNode(nodes[i].Children, key); found != nil {
 			return found
 		}
 	}

@@ -177,9 +177,9 @@ func (ie ImportExport) ImportHAR(text string) ([]model.Request, error) {
 		Log struct {
 			Entries []struct {
 				Request struct {
-					Method      string `json:"method"`
-					URL         string `json:"url"`
-					Headers     []struct {
+					Method  string `json:"method"`
+					URL     string `json:"url"`
+					Headers []struct {
 						Name  string `json:"name"`
 						Value string `json:"value"`
 					} `json:"headers"`

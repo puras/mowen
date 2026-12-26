@@ -234,10 +234,10 @@ func (s *State) NewRequestIn(collection, folder, name string) {
 	s.LoadRequest(collection, path)
 	s.Request.Set(req)
 	s.Refresh()
-	s.Selected.Set(path)
+	s.Selected.Set(nodeKey(collection, path))
 	if folder != "" {
 		// The folder it went into is opened, so the user sees it.
-		s.Expanded.Add(folder)
+		s.Expanded.Add(nodeKey(collection, folder))
 	}
 	s.Toast.Set("已建请求 " + name)
 }
@@ -313,7 +313,7 @@ func (s *State) MakeRename() {
 	}
 	s.NameOpen.Set(false)
 	s.Refresh()
-	if s.Selected.Peek() == target.Path {
+	if s.Selected.Peek() == nodeKey(target.Collection, target.Path) {
 		s.Selected.Set("")
 		s.LoadRequest(target.Collection, newPath)
 	}
@@ -338,11 +338,11 @@ func (s *State) DeleteEntry(collection, path string) {
 		s.Toast.Set("删不掉：" + err.Error())
 		return
 	}
-	if s.Selected.Peek() == path {
+	if s.Selected.Peek() == nodeKey(collection, path) {
 		s.Selected.Set("")
 		s.Request.Set(model.Request{})
 	}
-	s.Expanded.Delete(path)
+	s.Expanded.Delete(nodeKey(collection, path))
 	s.Refresh()
 	s.Toast.Set("已删除")
 }
@@ -392,6 +392,8 @@ func (s *State) NewCollection(name string) {
 	s.Panel.Set("")
 	s.Collection.Set(name)
 	s.Refresh()
+	// A collection that is new is open: the user wants to see it.
+	s.Expanded.Add(name)
 	s.Toast.Set("已建集合 " + name)
 }
 
@@ -420,7 +422,7 @@ func (s *State) NewFolderIn(collection, parent, name string) {
 	s.Refresh()
 	if parent != "" {
 		// The folder it went into is opened, so the user sees it.
-		s.Expanded.Add(parent)
+		s.Expanded.Add(nodeKey(collection, parent))
 	}
 	s.Toast.Set("已建文件夹 " + name)
 }

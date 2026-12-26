@@ -73,6 +73,45 @@ func TestSaveAndLoadRequest(t *testing.T) {
 	}
 }
 
+func TestTreeAllHoldsEveryCollection(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"甲", "乙"} {
+		if err := s.CreateCollection(name); err != nil {
+			t.Fatal(err)
+		}
+		req := model.Request{Name: "问候", Method: "GET", URL: "https://example.com"}
+		if err := s.SaveRequest(name, "问候.json", req); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tree, err := s.TreeAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree) != 2 {
+		t.Fatalf("the tree has %d roots, not 2", len(tree))
+	}
+	for _, root := range tree {
+		if root.Type != model.NodeCollection {
+			t.Fatalf("%q is not a collection", root.Name)
+		}
+		if root.Collection != root.Name {
+			t.Fatalf("the collection %q does not know itself", root.Name)
+		}
+		if len(root.Children) != 1 || root.Children[0].Type != model.NodeRequest {
+			t.Fatalf("the collection %q holds nothing", root.Name)
+		}
+		if root.Children[0].Collection != root.Name {
+			t.Fatalf("the request of %q does not know its collection", root.Name)
+		}
+	}
+}
+
 func TestSecretsStayInTheirOwnFile(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir)

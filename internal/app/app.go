@@ -177,6 +177,12 @@ func (w Workspace) Tree(collection string) ([]model.TreeNode, error) {
 	return w.App.store.Tree(collection)
 }
 
+// TreeAll returns the tree of the whole workspace: the collections are
+// the roots of it.
+func (w Workspace) TreeAll() ([]model.TreeNode, error) {
+	return w.App.store.TreeAll()
+}
+
 // CreateCollection makes a new collection.
 func (w Workspace) CreateCollection(name string) error {
 	return w.App.store.CreateCollection(name)

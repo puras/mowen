@@ -178,6 +178,27 @@ func (s *Store) DeleteCollection(name string) error {
 	return os.RemoveAll(s.collectionDir(name))
 }
 
+// TreeAll returns the tree of the whole workspace: every collection is
+// a root of it, and what is in a collection hangs under it.
+func (s *Store) TreeAll() ([]model.TreeNode, error) {
+	var out []model.TreeNode
+	for _, name := range s.ListCollections() {
+		meta, _ := s.LoadCollection(name)
+		sub, err := s.walk(s.collectionDir(name), "", meta.Items, name)
+		if err != nil {
+			continue
+		}
+		out = append(out, model.TreeNode{
+			Name:       name,
+			Type:       model.NodeCollection,
+			Path:       name,
+			Collection: name,
+			Children:   sub,
+		})
+	}
+	return out, nil
+}
+
 // Tree returns the folder and request tree of a collection.
 func (s *Store) Tree(collection string) ([]model.TreeNode, error) {
 	dir := s.collectionDir(collection)
@@ -210,7 +231,7 @@ func (s *Store) walk(dir, rel string, order []Item, collection string) ([]model.
 		}
 		if e.IsDir() {
 			sub, _ := s.walk(filepath.Join(dir, name), childRel, nil, collection)
-			nodes = append(nodes, model.TreeNode{Name: name, Type: model.NodeFolder, Path: childRel, Children: sub})
+			nodes = append(nodes, model.TreeNode{Name: name, Type: model.NodeFolder, Path: childRel, Collection: collection, Children: sub})
 			return
 		}
 		if !strings.HasSuffix(name, ".json") {
@@ -221,7 +242,7 @@ func (s *Store) walk(dir, rel string, order []Item, collection string) ([]model.
 		if err == nil {
 			method = req.Method
 		}
-		nodes = append(nodes, model.TreeNode{Name: strings.TrimSuffix(name, ".json"), Type: model.NodeRequest, Path: childRel, Method: method})
+		nodes = append(nodes, model.TreeNode{Name: strings.TrimSuffix(name, ".json"), Type: model.NodeRequest, Path: childRel, Collection: collection, Method: method})
 	}
 	for _, item := range order {
 		if e, ok := byName[item.Name]; ok {

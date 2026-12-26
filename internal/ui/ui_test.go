@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -413,11 +414,11 @@ func TestTheDoubleClickOpensAndClosesAFolder(t *testing.T) {
 	st.NewRequestIn("测试", "示例", "问候")
 	// Making a request opens the folder it went into; close it again,
 	// so the double click is what opens it here.
-	st.Expanded.Delete("示例")
+	st.Expanded.Delete(nodeKey("测试", "示例"))
 	tt.Frame()
 
 	// The folder is closed at first: the request inside it is not shown.
-	if st.Expanded.Has("示例") {
+	if st.Expanded.Has(nodeKey("测试", "示例")) {
 		t.Fatal("文件夹一开始就是开着的")
 	}
 
@@ -431,7 +432,7 @@ func TestTheDoubleClickOpensAndClosesAFolder(t *testing.T) {
 	tt.ReleaseButton(point, 0)
 	tt.Frame()
 
-	if !st.Expanded.Has("示例") {
+	if !st.Expanded.Has(nodeKey("测试", "示例")) {
 		t.Fatal("双击没有打开文件夹")
 	}
 	if !tt.HasText("问候") {
@@ -443,7 +444,7 @@ func TestTheDoubleClickOpensAndClosesAFolder(t *testing.T) {
 	tt.ReleaseButton(point, 0)
 	tt.Frame()
 
-	if st.Expanded.Has("示例") {
+	if st.Expanded.Has(nodeKey("测试", "示例")) {
 		t.Fatal("双击没有关上文件夹")
 	}
 }
@@ -520,20 +521,21 @@ func TestANewWorkspaceIsEmptyAndSaysSo(t *testing.T) {
 	}
 
 	// The user makes a collection: the word about nothing goes, and
-	// the little plus comes.
+	// the collection shows up as the root of the tree.
 	st.NewCollection("我的")
 	tt.Frame()
 	if tt.HasText("还没有集合") {
 		t.Errorf("已经有集合了，还说没有：%q", tt.Texts())
 	}
-	if _, ok := tt.Find("在当前集合里新建"); !ok {
-		t.Errorf("集合旁边没有新建的按钮：%q", tt.Texts())
+	if _, ok := tt.Find("集合 我的"); !ok {
+		t.Errorf("集合没有在树里：%q", tt.Texts())
 	}
 }
 
-// TestThePlusInTheTreeMakesAThing checks the little plus at the right of
-// the collection in use: it makes a request or a folder right there.
-func TestThePlusInTheTreeMakesAThing(t *testing.T) {
+// TestTheCollectionRootMakesAThing checks the menu of the right button
+// on a collection at the root of the tree: it makes a request or a
+// folder right there.
+func TestTheCollectionRootMakesAThing(t *testing.T) {
 	st := newTestState(t)
 	tt := ui.NewTester(View(st), 1320, 840)
 
@@ -541,15 +543,9 @@ func TestThePlusInTheTreeMakesAThing(t *testing.T) {
 	st.Collection.Set("测试")
 	tt.Frame()
 
-	// The plus of the collection is there, and it says where it makes
-	// things.
-	if _, ok := tt.Find("在当前集合里新建"); !ok {
-		t.Fatalf("集合旁边没有新建的按钮：%q", tt.Texts())
-	}
-
-	// Clicking it opens the menu.
-	if err := tt.Click("在当前集合里新建"); err != nil {
-		t.Fatalf("点不到新建按钮：%v", err)
+	// The right button on the collection opens its menu.
+	if err := tt.RightClick("集合 测试"); err != nil {
+		t.Fatalf("右键点不到集合：%v", err)
 	}
 	tt.Frame()
 	if !tt.HasText("新建文件夹") {
@@ -578,6 +574,68 @@ func TestThePlusInTheTreeMakesAThing(t *testing.T) {
 	dir := filepath.Join(st.Workspace.Peek(), "collections", "测试", "示例")
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		t.Fatalf("文件夹没有建出来：%v", err)
+	}
+}
+
+// TestTheCollectionsAreOneTree checks that every collection is a root of
+// the same tree, and that what is in them hangs under it.
+func TestTheCollectionsAreOneTree(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("甲")
+	st.NewCollection("乙")
+	st.NewRequestIn("甲", "", "问候")
+	st.NewRequestIn("乙", "", "问好")
+	tt.Frame()
+
+	for _, label := range []string{"集合 甲", "集合 乙", "请求 问候", "请求 问好"} {
+		if _, ok := tt.Find(label); !ok {
+			t.Errorf("树里没有 %q：%q", label, tt.Texts())
+		}
+	}
+}
+
+// TestTheSameNameInTwoCollections checks that the same name in two
+// collections stays two things, and that the one that is opened is the
+// one of its own collection.
+func TestTheSameNameInTwoCollections(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("甲")
+	st.NewCollection("乙")
+	st.NewRequestIn("甲", "", "问候")
+	st.NewRequestIn("乙", "", "问候")
+	tt.Frame()
+
+	// The two requests have the same name, but they are two nodes.
+	if nodeKey("甲", "问候.json") == nodeKey("乙", "问候.json") {
+		t.Fatal("两个集合里的同名请求撞了")
+	}
+	if node := findNode(st.Tree.Peek(), nodeKey("乙", "问候.json")); node == nil || node.Collection != "乙" {
+		t.Fatalf("树里没有乙里的那个问候：%v", node)
+	}
+
+	// Opening the one of 乙 opens the one of 乙.
+	st.LoadRequest("乙", "问候.json")
+	if st.RequestCollection.Peek() != "乙" {
+		t.Errorf("打开的是别的集合里的请求：%q", st.RequestCollection.Peek())
+	}
+
+	// And saving it goes back to where it came from.
+	st.DraftURL.Set("https://example.invalid/greet")
+	st.Save()
+	tt.Frame()
+	if st.RequestCollection.Peek() != "乙" {
+		t.Errorf("保存到了别的集合：%q", st.RequestCollection.Peek())
+	}
+	saved, err := os.ReadFile(filepath.Join(st.Workspace.Peek(), "collections", "乙", "问候.json"))
+	if err != nil {
+		t.Fatalf("请求没有写下来：%v", err)
+	}
+	if !strings.Contains(string(saved), "example.invalid/greet") {
+		t.Errorf("写下来的不是刚改的那个请求：%s", saved)
 	}
 }
 
