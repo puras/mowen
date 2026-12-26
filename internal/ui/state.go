@@ -1,0 +1,452 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/command"
+
+	"mowen/internal/app"
+	"mowen/internal/model"
+)
+
+// State is everything the window shows. It lives as long as the app does,
+// so every pane shares it, and it is made of signals: when one changes, the
+// elements that read it follow, and nothing else is laid out again.
+type State struct {
+	App *app.App
+
+	// The workspace and what is in it.
+	Workspace    *ui.Signal[string]
+	Collections  *ui.Signal[[]string]
+	Tree         *ui.Signal[[]model.TreeNode]
+	Collection   *ui.Signal[string]
+	Env          *ui.Signal[string]
+	Environments *ui.Signal[[]model.Environment]
+
+	// The request being edited.
+	Request  *ui.Signal[model.Request]
+	Path     *ui.Signal[string]
+	Selected *ui.Signal[string]
+	Dirty    *ui.Signal[bool]
+	Response *ui.Signal[model.Response]
+	Asserts  *ui.Signal[[]model.AssertionResult]
+	Missing  *ui.Signal[[]string]
+	Sending  *ui.Signal[bool]
+
+	// The history.
+	History *ui.Signal[[]model.HistoryItem]
+
+	// The runner.
+	Report  *ui.Signal[model.RunReport]
+	Results *ui.Signal[[]model.RunResult]
+	Running *ui.Signal[bool]
+
+	// The AI.
+	AIOutput    *ui.Signal[string]
+	AIStreaming *ui.Signal[bool]
+
+	// The panels the user opens.
+	Panel   *ui.Signal[string] // "", "settings", "runner", "ai", "import", "history", "env", "new"
+	Toast   *ui.Signal[string]
+	Palette *command.State
+
+	// The tabs of the request builder.
+	Tab *ui.Signal[int]
+
+	// The parts of the request being edited, as the text the fields hold.
+	DraftMethod *ui.Signal[string]
+	DraftURL    *ui.Signal[string]
+	DraftBody   *ui.Signal[string]
+	BodyType    *ui.Signal[string]
+
+	// The tables of the builder: the parameters, the headers and the
+	// assertions. Every line keeps its own signal, so the text the user
+	// typed stays in its field while the table changes.
+	Params     *ui.Signal[[]row]
+	Headers    *ui.Signal[[]row]
+	Assertions *ui.Signal[[]arow]
+
+	// The signals of the lines, by the ID of the line and the name of the
+	// field.
+	cells map[string]*ui.Signal[string]
+	flags map[string]*ui.Signal[bool]
+
+	mu  sync.Mutex
+	seq int
+
+	// ctx is the window's context, taken while the view is made. A
+	// goroutine posts what it did to the window with it.
+	ctx *ui.Context
+}
+
+// Post runs what a goroutine did on the main thread, so the signals it
+// changes belong to the window.
+func (s *State) Post(fn func()) {
+	s.mu.Lock()
+	c := s.ctx
+	s.mu.Unlock()
+	if c == nil {
+		fn()
+		return
+	}
+	c.Post(fn)
+}
+
+// setContext keeps the window's context, for the goroutines the app runs.
+func (s *State) setContext(c *ui.Context) {
+	s.mu.Lock()
+	s.ctx = c
+	s.mu.Unlock()
+}
+
+// NewState returns the state of a window, with the workspace opened.
+func NewState(a *app.App) *State {
+	s := &State{App: a}
+	s.Workspace = ui.NewSignal("")
+	s.Collections = ui.NewSignalFunc([]string(nil), func(a, b []string) bool {
+		return strings.Join(a, "\x00") == strings.Join(b, "\x00")
+	})
+	s.Tree = ui.NewSignalFunc([]model.TreeNode(nil), nil)
+	s.Collection = ui.NewSignal("")
+	s.Env = ui.NewSignal("")
+	s.Environments = ui.NewSignalFunc([]model.Environment(nil), nil)
+	s.Request = ui.NewSignalFunc(model.Request{
+		Method: "GET",
+		Body:   model.Body{Type: model.BodyNone},
+		Auth:   model.Auth{Type: model.AuthNone},
+	}, nil)
+	s.Path = ui.NewSignal("")
+	s.Selected = ui.NewSignal("")
+	s.Dirty = ui.NewSignal(false)
+	s.Response = ui.NewSignalFunc(model.Response{}, nil)
+	s.Asserts = ui.NewSignalFunc([]model.AssertionResult(nil), nil)
+	s.Missing = ui.NewSignalFunc([]string(nil), nil)
+	s.Sending = ui.NewSignal(false)
+	s.History = ui.NewSignalFunc([]model.HistoryItem(nil), nil)
+	s.Report = ui.NewSignalFunc(model.RunReport{}, nil)
+	s.Results = ui.NewSignalFunc([]model.RunResult(nil), nil)
+	s.Running = ui.NewSignal(false)
+	s.AIOutput = ui.NewSignal("")
+	s.AIStreaming = ui.NewSignal(false)
+	s.Panel = ui.NewSignal("")
+	s.Toast = ui.NewSignal("")
+	s.Palette = command.NewState()
+	s.Palette.Label = "命令"
+	s.Tab = ui.NewSignal(0)
+	s.DraftMethod = ui.NewSignal("GET")
+	s.DraftURL = ui.NewSignal("")
+	s.DraftBody = ui.NewSignal("")
+	s.BodyType = ui.NewSignal(model.BodyNone)
+	s.Params = ui.NewSignalFunc([]row(nil), nil)
+	s.Headers = ui.NewSignalFunc([]row(nil), nil)
+	s.Assertions = ui.NewSignalFunc([]arow(nil), nil)
+	s.cells = map[string]*ui.Signal[string]{}
+	s.flags = map[string]*ui.Signal[bool]{}
+	return s
+}
+
+// nextID gives a line an ID of its own, so the table keeps it while it
+// changes.
+func (s *State) nextID() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.seq++
+	return s.seq
+}
+
+// cellSignal returns the signal of one field, making it the first time it
+// is asked for.
+func (s *State) cellSignal(key string) *ui.Signal[string] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sig, ok := s.cells[key]
+	if !ok {
+		sig = ui.NewSignal("")
+		s.cells[key] = sig
+	}
+	return sig
+}
+
+// CellSignal returns the signal of one field of one line of the parameters
+// or the headers.
+func (s *State) CellSignal(id int, field string) *ui.Signal[string] {
+	return s.cellSignal("row:" + itoa(id) + ":" + field)
+}
+
+// ACellSignal returns the signal of one field of one assertion.
+func (s *State) ACellSignal(id int, field string) *ui.Signal[string] {
+	return s.cellSignal("assert:" + itoa(id) + ":" + field)
+}
+
+// EnabledSignal returns the signal of the box that turns a line on and off.
+func (s *State) EnabledSignal(id int) *ui.Signal[bool] {
+	key := "row:" + itoa(id) + ":enabled"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sig, ok := s.flags[key]
+	if !ok {
+		sig = ui.NewSignal(true)
+		s.flags[key] = sig
+	}
+	return sig
+}
+
+// AEnabledSignal returns the signal of the box that turns an assertion on
+// and off.
+func (s *State) AEnabledSignal(id int) *ui.Signal[bool] {
+	key := "assert:" + itoa(id) + ":enabled"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sig, ok := s.flags[key]
+	if !ok {
+		sig = ui.NewSignal(true)
+		s.flags[key] = sig
+	}
+	return sig
+}
+
+// SetParams writes the parameters of the request.
+func (s *State) SetParams(rows []row) {
+	s.Params.Set(rows)
+	s.syncCells(rows)
+	s.syncRequest()
+	s.Dirty.Set(true)
+}
+
+// SetHeaders writes the headers of the request.
+func (s *State) SetHeaders(rows []row) {
+	s.Headers.Set(rows)
+	s.syncCells(rows)
+	s.syncRequest()
+	s.Dirty.Set(true)
+}
+
+// SetAssertions writes the assertions of the request.
+func (s *State) SetAssertions(rows []arow) {
+	s.Assertions.Set(rows)
+	for _, a := range rows {
+		s.ACellSignal(a.ID, "type").Set(a.Type)
+		s.ACellSignal(a.ID, "operator").Set(a.Operator)
+		s.ACellSignal(a.ID, "path").Set(a.Path)
+		s.ACellSignal(a.ID, "value").Set(a.Value)
+		s.AEnabledSignal(a.ID).Set(a.Enabled)
+	}
+	s.syncRequest()
+	s.Dirty.Set(true)
+}
+
+// syncCells puts the text of the lines into the signals of their fields,
+// so a request that was loaded shows what it holds.
+func (s *State) syncCells(rows []row) {
+	for _, r := range rows {
+		s.CellSignal(r.ID, "key").Set(r.Key)
+		s.CellSignal(r.ID, "value").Set(r.Value)
+		s.EnabledSignal(r.ID).Set(r.Enabled)
+	}
+}
+
+// syncRequest copies what the builder holds into the request.
+func (s *State) syncRequest() {
+	req := s.Request.Peek()
+	req.Method = s.DraftMethod.Peek()
+	req.URL = s.DraftURL.Peek()
+	req.Body.Type = s.BodyType.Peek()
+	req.Body.Content = s.DraftBody.Peek()
+	req.Params = make([]model.KeyValue, 0, len(s.Params.Peek()))
+	for _, r := range s.Params.Peek() {
+		req.Params = append(req.Params, model.KeyValue{Key: r.Key, Value: r.Value, Enabled: r.Enabled})
+	}
+	req.Headers = make([]model.KeyValue, 0, len(s.Headers.Peek()))
+	for _, r := range s.Headers.Peek() {
+		req.Headers = append(req.Headers, model.KeyValue{Key: r.Key, Value: r.Value, Enabled: r.Enabled})
+	}
+	req.Assertions = make([]model.Assertion, 0, len(s.Assertions.Peek()))
+	for _, a := range s.Assertions.Peek() {
+		req.Assertions = append(req.Assertions, model.Assertion{
+			Type: a.Type, Operator: a.Operator, Path: a.Path, Value: a.Value, Enabled: a.Enabled,
+		})
+	}
+	s.Request.Set(req)
+}
+
+// Services returns the services of the app, so a pane asks them for what
+// it shows.
+func (s *State) Services() (app.Workspace, app.Requests, app.Environments, app.HTTP, app.History, app.RunnerService, app.AI, app.ImportExport, app.Desktop) {
+	a := s.App
+	return app.Workspace{App: a}, app.Requests{App: a}, app.Environments{App: a},
+		app.HTTP{App: a}, app.History{App: a}, app.RunnerService{App: a},
+		app.AI{App: a}, app.ImportExport{App: a}, app.Desktop{App: a}
+}
+
+// Refresh reloads what the window shows from the workspace on disk.
+func (s *State) Refresh() {
+	w, _, envs, _, hist, _, _, _, _ := s.Services()
+	cols := w.Collections()
+	s.Collections.Set(cols)
+	s.Environments.Set(envs.List())
+	s.History.Set(hist.List())
+	s.Env.Set(envs.Current())
+	col := s.Collection.Peek()
+	if col == "" && len(cols) > 0 {
+		col = cols[0]
+		s.Collection.Set(col)
+	}
+	if col != "" {
+		tree, err := w.Tree(col)
+		if err != nil {
+			tree = nil
+		}
+		s.Tree.Set(tree)
+	}
+}
+
+// OpenWorkspace opens the workspace of the last session, or the default
+// one in the home directory, and seeds it when it is empty.
+func (s *State) OpenWorkspace() {
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	path := w.LastWorkspace()
+	if path == "" {
+		var err error
+		path, err = w.OpenDefault()
+		if err != nil {
+			s.Toast.Set("打不开工作区：" + err.Error())
+			return
+		}
+	} else if err := w.Open(path); err != nil {
+		s.Toast.Set("打不开工作区：" + err.Error())
+		return
+	}
+	_ = w.Remember()
+	s.Workspace.Set(w.Root())
+	s.Refresh()
+}
+
+// SelectCollection shows a collection in the tree.
+func (s *State) SelectCollection(name string) {
+	s.Collection.Set(name)
+	s.Refresh()
+}
+
+// LoadRequest opens a request of the tree in the builder.
+func (s *State) LoadRequest(collection, path string) {
+	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	req, err := reqs.Load(collection, path)
+	if err != nil {
+		s.Toast.Set("读不了请求：" + err.Error())
+		return
+	}
+	s.Request.Set(req)
+	s.Path.Set(path)
+	s.Selected.Set(path)
+	s.DraftMethod.Set(req.Method)
+	s.DraftURL.Set(req.URL)
+	s.DraftBody.Set(req.Body.Content)
+	s.BodyType.Set(req.Body.Type)
+	s.Params.Set(s.toRows(req.Params))
+	s.Headers.Set(s.toRows(req.Headers))
+	s.Assertions.Set(s.toARows(req.Assertions))
+	s.syncCells(s.Params.Peek())
+	s.syncCells(s.Headers.Peek())
+	for _, a := range s.Assertions.Peek() {
+		s.ACellSignal(a.ID, "type").Set(a.Type)
+		s.ACellSignal(a.ID, "operator").Set(a.Operator)
+		s.ACellSignal(a.ID, "path").Set(a.Path)
+		s.ACellSignal(a.ID, "value").Set(a.Value)
+		s.AEnabledSignal(a.ID).Set(a.Enabled)
+	}
+	s.Dirty.Set(false)
+}
+
+// toRows turns the key and value rows of a request into the rows of the
+// builder, each with an ID of its own.
+func (s *State) toRows(items []model.KeyValue) []row {
+	out := make([]row, 0, len(items))
+	for _, kv := range items {
+		out = append(out, row{ID: s.nextID(), Key: kv.Key, Value: kv.Value, Enabled: kv.Enabled})
+	}
+	return out
+}
+
+// toARows turns the assertions of a request into the rows of the builder.
+func (s *State) toARows(items []model.Assertion) []arow {
+	out := make([]arow, 0, len(items))
+	for _, a := range items {
+		out = append(out, arow{
+			ID: s.nextID(), Type: a.Type, Operator: a.Operator,
+			Path: a.Path, Value: a.Value, Enabled: a.Enabled,
+		})
+	}
+	return out
+}
+
+// Collect gathers what the builder holds into one request.
+func (s *State) Collect() model.Request {
+	s.syncRequest()
+	return s.Request.Peek()
+}
+
+// Save writes the request being edited to the workspace.
+func (s *State) Save() {
+	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	col := s.Collection.Peek()
+	path := s.Path.Peek()
+	if path == "" {
+		s.Toast.Set("这个请求还没有保存路径")
+		return
+	}
+	if err := reqs.Save(col, path, s.Collect()); err != nil {
+		s.Toast.Set("保存失败：" + err.Error())
+		return
+	}
+	s.Dirty.Set(false)
+	s.Toast.Set("已保存")
+	s.Refresh()
+}
+
+// Send runs the request being edited and shows what came back.
+func (s *State) Send(ctx context.Context) {
+	_, _, _, http, _, _, _, _, _ := s.Services()
+	req := s.Collect()
+	s.Sending.Set(true)
+	go func() {
+		result, err := http.Send(ctx, req)
+		s.Post(func() {
+			s.Sending.Set(false)
+			if err != nil {
+				s.Response.Set(model.Response{Error: err.Error()})
+				s.Toast.Set("请求失败：" + err.Error())
+				return
+			}
+			s.Response.Set(result.Response)
+			s.Asserts.Set(result.Assertions)
+			s.Missing.Set(result.Missing)
+			_, _, _, _, hist, _, _, _, _ := s.Services()
+			s.History.Set(hist.List())
+		})
+	}()
+}
+
+// RunCollection sends every request of the collection in use.
+func (s *State) RunCollection(ctx context.Context) {
+	_, _, _, _, _, runner, _, _, _ := s.Services()
+	col := s.Collection.Peek()
+	s.Running.Set(true)
+	go func() {
+		report, err := runner.Run(ctx, col, "")
+		s.Post(func() {
+			s.Running.Set(false)
+			if err != nil {
+				s.Toast.Set("运行失败：" + err.Error())
+				return
+			}
+			s.Report.Set(report)
+			s.Results.Set(report.Results)
+			s.Panel.Set("runner")
+			s.Toast.Set(fmt.Sprintf("跑完 %d 条，通过 %d 条", report.Total, report.Passed))
+		})
+	}()
+}

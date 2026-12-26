@@ -7,33 +7,32 @@
 
 - 单用户、单机，没有账号、没有协作、没有云同步。
 - 数据都在你自己的磁盘上，是能 `git diff` 的 JSON。
-- 请求由 Go 侧发出，前端不碰网络。
+- 界面是纯 Go 原生 GUI：没有 HTML、没有 JavaScript、没有 WebView。
 - AI 可以完全关掉；输出先预览再落盘。
 
-技术栈：mygo + React 18 + TypeScript + Vite + Tailwind 4 + Zustand。
+技术栈：Go + [MyGo](https://mygo.egoist.dev) 的原生 UI（`github.com/egoist/mygo/ui`）。
 
 ## 跑起来
 
 ```bash
-bun install
-bun run generate     # 生成 src/mygo.ts（Go 侧的接口）
-bun run dev          # mygo dev：起 Vite 和桌面端
+go run .                 # 打开窗口
+go test ./...            # 全部测试
+go run ./cmd/smoke       # 冒烟检查：开窗 3 秒，确认应用活着
 ```
 
-其它命令：
+打包：
 
 ```bash
-bun run typecheck    # tsc --noEmit
-bun run build:web    # 前端产物
-bun run build        # mygo build：打桌面应用
-go test ./...        # 后端测试
+go install github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.16
+mygo build -skip-dmg     # 出 .app；DMG 需要 macOS 的 hdiutil
 ```
 
 ## 目录
 
 ```
-main.go               入口，注册服务，开窗口
-internal/app/         前端调用的服务：工作区、请求、环境、HTTP、历史、Runner、AI、导入导出、桌面
+main.go               入口：开工作区，开窗口
+internal/ui/          原生界面：主题、状态、窗口、侧栏、请求构建器、响应、各面板
+internal/app/         服务层：工作区、请求、环境、HTTP、历史、Runner、AI、导入导出、桌面
 internal/model/       磁盘上的数据形状
 internal/store/       读写工作区（纯 JSON 文件）
 internal/httpclient/  发请求
@@ -41,13 +40,13 @@ internal/vars/        {{变量}} 解析与脱敏
 internal/assert/      断言
 internal/script/      前置/后置脚本（goja 沙箱）
 internal/ai/          AI Provider 与 prompt 模板
-src/                  React 前端
 internal/store/seed/  首次启动时写入的示例集合
 ```
 
 ## 更多
 
 - [示例与说明](docs/sample.md)：示例集合、快捷键、变量、断言、AI 的用法。
+- [验收报告](docs/验收报告.md)：这一版做到了什么。
 - [品牌资源](outputs/)：图标。
 
 ## 快捷键

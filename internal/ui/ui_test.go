@@ -1,0 +1,276 @@
+package ui
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"mowen/internal/app"
+	"mowen/internal/model"
+)
+
+// newTestState returns a state with a workspace in a temporary directory,
+// so a test never touches the workspace of the user.
+func newTestState(t *testing.T) *State {
+	t.Helper()
+	dir := t.TempDir()
+	a := app.New()
+	w := app.Workspace{App: a}
+	if err := w.Open(dir); err != nil {
+		t.Fatalf("打不开工作区：%v", err)
+	}
+	st := NewState(a)
+	st.Workspace.Set(w.Root())
+	st.Refresh()
+	return st
+}
+
+// TestViewShowsTheWindow checks that the window opens with its parts in
+// place: the toolbar, the sidebar and the builder.
+func TestViewShowsTheWindow(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	if !tt.HasText("MoWen 莫问") {
+		t.Errorf("窗口没有标题：%q", tt.Texts())
+	}
+	if !tt.HasText("调得通，才算写完。") {
+		t.Errorf("窗口没有口号：%q", tt.Texts())
+	}
+	if !tt.HasText("集合") {
+		t.Errorf("窗口没有侧栏：%q", tt.Texts())
+	}
+	if !tt.HasText("发送") {
+		t.Errorf("窗口没有发送按钮：%q", tt.Texts())
+	}
+}
+
+// TestSendShowsTheResponse sends a request to a server of the test and
+// checks that the answer reaches the window.
+func TestSendShowsTheResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.DraftURL.Set(srv.URL + "/ping")
+	st.Send(context.Background())
+
+	// The answer comes back in a goroutine, so the window is given the
+	// frames it needs to show it.
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		if st.Response.Peek().Status != 0 {
+			break
+		}
+	}
+	res := st.Response.Peek()
+	if res.Status != http.StatusOK {
+		t.Fatalf("状态码是 %d，错误 %q", res.Status, res.Error)
+	}
+	if res.Body != `{"ok":true}` {
+		t.Errorf("响应体是 %q", res.Body)
+	}
+	if !tt.HasText("200") {
+		t.Errorf("窗口没有状态码：%q", tt.Texts())
+	}
+}
+
+// TestSaveAndReload saves a request and opens it again, to check that the
+// builder and the workspace agree.
+func TestSaveAndReload(t *testing.T) {
+	st := newTestState(t)
+
+	col := "测试集合"
+	st.NewCollection(col)
+	st.Collection.Set(col)
+	st.NewRequest("问候", "")
+	st.DraftURL.Set("https://example.invalid/greet")
+	st.DraftMethod.Set("POST")
+	st.Save()
+
+	path := filepath.Join(st.Workspace.Peek(), "collections", col, "问候.json")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("请求没有存下：%v", err)
+	}
+
+	st.LoadRequest(col, "问候.json")
+	if st.DraftURL.Peek() != "https://example.invalid/greet" {
+		t.Errorf("读回来的地址是 %q", st.DraftURL.Peek())
+	}
+	if st.DraftMethod.Peek() != "POST" {
+		t.Errorf("读回来的方法是 %q", st.DraftMethod.Peek())
+	}
+}
+
+// TestTheTablesKeepTheirLines checks that a line of the parameters keeps
+// its text when another line is added.
+func TestTheTablesKeepTheirLines(t *testing.T) {
+	st := newTestState(t)
+
+	st.SetParams([]row{{ID: 1, Key: "a", Value: "1", Enabled: true}})
+	first := st.CellSignal(1, "key")
+	first.Set("a")
+
+	st.SetParams(append(st.Params.Peek(), row{ID: 2, Key: "b", Value: "2", Enabled: true}))
+
+	if first.Peek() != "a" {
+		t.Errorf("加了行之后，原来的行成了 %q", first.Peek())
+	}
+	if len(st.Params.Peek()) != 2 {
+		t.Errorf("表里有 %d 行", len(st.Params.Peek()))
+	}
+}
+
+// TestTheAssertionsComeBack checks that the assertions of a request reach
+// the builder and the request again.
+func TestTheAssertionsComeBack(t *testing.T) {
+	st := newTestState(t)
+
+	st.Assertions.Set([]arow{{
+		ID: 1, Type: model.AssertStatus, Operator: "equals", Path: "", Value: "200", Enabled: true,
+	}})
+	st.syncRequest()
+
+	req := st.Collect()
+	if len(req.Assertions) != 1 {
+		t.Fatalf("请求里有 %d 条断言", len(req.Assertions))
+	}
+	if req.Assertions[0].Value != "200" {
+		t.Errorf("断言的值是 %q", req.Assertions[0].Value)
+	}
+}
+
+// TestThePanelsOpen checks that the panes of the window open and close.
+func TestThePanelsOpen(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	for _, panel := range []string{"settings", "runner", "ai", "import", "history", "env", "new"} {
+		st.Panel.Set(panel)
+		tt.Frame()
+		if st.Panel.Peek() != panel {
+			t.Errorf("面板 %q 没打开", panel)
+		}
+	}
+	st.Panel.Set("")
+	tt.Frame()
+}
+
+// TestTheNewPanelMakesARequest checks that the pane of new makes a request
+// in the collection in use.
+func TestTheNewPanelMakesARequest(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.Panel.Set("new")
+	tt.Frame()
+
+	if !tt.HasText("新建请求") {
+		t.Errorf("新建面板没打开：%q", tt.Texts())
+	}
+
+	st.NewRequest("问候", "")
+	tt.Frame()
+
+	path := filepath.Join(st.Workspace.Peek(), "collections", "测试", "问候.json")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("请求没有建出来：%v", err)
+	}
+	if st.Panel.Peek() != "" {
+		t.Errorf("建完之后面板没有回到主界面：%q", st.Panel.Peek())
+	}
+}
+
+// TestTheCommandsAreThere checks that the palette of the window has the
+// commands of the app.
+func TestTheCommandsAreThere(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	commands := st.Commands()
+	if len(commands) == 0 {
+		t.Fatal("命令面板里没有命令")
+	}
+	seen := map[string]bool{}
+	for _, c := range commands {
+		if c.ID == "" {
+			t.Error("有命令没有编号")
+		}
+		if seen[c.ID] {
+			t.Errorf("命令 %q 有了两个", c.ID)
+		}
+		seen[c.ID] = true
+	}
+
+	st.RunCommand("settings")
+	tt.Frame()
+	if st.Panel.Peek() != "settings" {
+		t.Errorf("命令没有打开设置面板：%q", st.Panel.Peek())
+	}
+	st.RunCommand("new")
+	tt.Frame()
+	if st.Panel.Peek() != "new" {
+		t.Errorf("命令没有打开新建面板：%q", st.Panel.Peek())
+	}
+}
+
+// TestTheToastShows checks that what happened is said in the window.
+func TestTheToastShows(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.Toast.Set("已保存")
+	tt.Frame()
+	if !tt.HasText("已保存") {
+		t.Errorf("窗口没有那句话：%q", tt.Texts())
+	}
+}
+
+// TestTheLoadedRequestShowsItsRows checks that a request that was loaded
+// shows the rows it holds.
+func TestTheLoadedRequestShowsItsRows(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.NewRequest("问候", "")
+	st.DraftURL.Set("https://example.invalid/greet")
+	st.DraftMethod.Set("POST")
+	st.Save()
+
+	st.LoadRequest("测试", "问候.json")
+	tt.Frame()
+
+	rows := st.Params.Peek()
+	if len(rows) != 0 {
+		t.Errorf("请求里有 %d 行参数", len(rows))
+	}
+	if st.Dirty.Peek() {
+		t.Error("刚读进来的请求不该是改过的")
+	}
+
+	// A row that is added gets an ID of its own, so the table keeps its
+	// lines apart.
+	st.SetParams([]row{{ID: st.nextID(), Key: "a", Value: "1", Enabled: true}})
+	st.SetParams(append(st.Params.Peek(), row{ID: st.nextID(), Key: "b", Value: "2", Enabled: true}))
+	if len(st.Params.Peek()) != 2 {
+		t.Fatalf("表里有 %d 行", len(st.Params.Peek()))
+	}
+	if st.Params.Peek()[0].ID == st.Params.Peek()[1].ID {
+		t.Error("两行的编号一样")
+	}
+}

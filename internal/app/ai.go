@@ -66,6 +66,13 @@ func (a AI) SentFields(req model.Request) []string {
 
 // Stream runs an AI task and streams the answer to the page.
 func (a AI) Stream(ctx context.Context, task string, req model.Request, resp model.Response, extra string, out *mygo.Channel[string]) error {
+	return a.StreamTo(ctx, task, req, resp, extra, out.Send)
+}
+
+// StreamTo runs an AI task and gives every piece of the answer to fn, as
+// it comes. The native window uses it, so the text appears while the model
+// writes it.
+func (a AI) StreamTo(ctx context.Context, task string, req model.Request, resp model.Response, extra string, fn func(string) error) error {
 	cfg := a.App.store.LoadConfig().AI
 	if !cfg.Enabled {
 		return errors.New("AI 已在设置里关闭")
@@ -120,7 +127,7 @@ func (a AI) Stream(ctx context.Context, task string, req model.Request, resp mod
 		Provider: cfg.Provider,
 	}
 	return provider.Stream(ctx, chat, func(text string) error {
-		return out.Send(text)
+		return fn(text)
 	})
 }
 

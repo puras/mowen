@@ -6,8 +6,10 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"mowen/internal/app"
+	mowenui "mowen/internal/ui"
 )
 
 // Version is the version of the app.
@@ -15,16 +17,8 @@ const Version = "0.1.0"
 
 func main() {
 	a := app.New()
-
-	mygo.BindAs("Workspace", app.Workspace{App: a})
-	mygo.BindAs("Requests", app.Requests{App: a})
-	mygo.BindAs("Environments", app.Environments{App: a})
-	mygo.BindAs("HTTP", app.HTTP{App: a})
-	mygo.BindAs("History", app.History{App: a})
-	mygo.BindAs("Runner", app.RunnerService{App: a})
-	mygo.BindAs("AI", app.AI{App: a})
-	mygo.BindAs("ImportExport", app.ImportExport{App: a})
-	mygo.BindAs("Desktop", app.Desktop{App: a})
+	state := mowenui.NewState(a)
+	state.OpenWorkspace()
 
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
@@ -35,7 +29,7 @@ func main() {
 			MinHeight:       600,
 			BackgroundColor: "#0B1118",
 			StateKey:        "main",
-			URL:             "/",
+			Content:         ui.View(mowenui.View(state)),
 		})
 	})
 

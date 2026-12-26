@@ -1,0 +1,116 @@
+package ui
+
+import (
+	"context"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/command"
+)
+
+// View is the window's view: it runs once, as the window opens, and the
+// elements it makes last as long as the window. What changes afterwards is
+// bound to the signals of the state.
+func View(st *State) func() {
+	return func() {
+		c := ui.Current()
+		st.setContext(c)
+		c.SetTheme(theme())
+
+		ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyR, func() {
+			st.RunCollection(context.Background())
+		})
+		ui.Shortcut(ui.Cmd, ui.KeyS, func() { st.Save() })
+		ui.Shortcut(ui.Cmd, ui.KeyN, func() { st.Panel.Set("new") })
+		ui.Shortcut(ui.Cmd, ui.KeyComma, func() { st.Panel.Set("settings") })
+		ui.Shortcut(ui.Cmd, ui.KeyEnter, func() { st.Send(context.Background()) })
+		ui.Shortcut(ui.Cmd, ui.KeyK, func() { st.Palette.Open.Set(true) })
+
+		command.Palette(st.Palette, st.Commands(), st.RunCommand)
+
+		ui.Column().Style(styApp).Children(func() {
+			toolbar(st)
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+				sidebar(st)
+				ui.Column().Style(styPanel).Children(func() {
+					ui.Show(func() bool { return st.Panel.Get() == "" }, func() {
+						workspace(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "settings" }, func() {
+						settingsPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "runner" }, func() {
+						runnerPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "ai" }, func() {
+						aiPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "import" }, func() {
+						importPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "history" }, func() {
+						historyPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "env" }, func() {
+						envPane(st)
+					})
+					ui.Show(func() bool { return st.Panel.Get() == "new" }, func() {
+						newPane(st)
+					})
+				})
+			})
+			toast(st)
+		})
+	}
+}
+
+// toast is the line at the bottom of the window that says what just
+// happened. It goes away by itself.
+func toast(st *State) {
+	msg := st.Toast
+	ui.Show(func() bool { return msg.Get() != "" }, func() {
+		ui.Text(msg).Style(styToast)
+	})
+	// The message goes away after a while, so it does not stay in the way.
+	ui.Watch(msg.Get, func(text, prev string) {
+		if text == "" || text == prev {
+			return
+		}
+		ui.Current().After(3*time.Second, func() {
+			if msg.Peek() == text {
+				msg.Set("")
+			}
+		})
+	})
+}
+
+// toolbar is the row of buttons at the top of the window.
+func toolbar(st *State) {
+	ui.Row().Style(styToolbar).Children(func() {
+		ui.Text("MoWen 莫问").Style(styTitle)
+		ui.Text("调得通，才算写完。").Style(styMuted)
+		ui.Spacer()
+		ui.Button("发送").Style(s.Of(s.Background(colAccent), s.TextColor(colBackground))).
+			OnClick(func() { st.Send(context.Background()) })
+		ui.Button("保存").OnClick(func() { st.Save() })
+		ui.Button("跑集合").OnClick(func() { st.RunCollection(context.Background()) })
+		ui.Button("AI").OnClick(func() { st.Panel.Set("ai") })
+		ui.Button("导入导出").OnClick(func() { st.Panel.Set("import") })
+		ui.Button("历史").OnClick(func() { st.Panel.Set("history") })
+		ui.Button("设置").OnClick(func() { st.Panel.Set("settings") })
+	})
+}
+
+// workspace is the request builder and the response, side by side.
+func workspace(st *State) {
+	ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10), s.Padding(12))).Children(func() {
+			requestBuilder(st)
+			ui.Spacer()
+		})
+		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10), s.Padding(12))).Children(func() {
+			responsePane(st)
+		})
+	})
+}
