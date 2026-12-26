@@ -639,6 +639,35 @@ func TestTheSameNameInTwoCollections(t *testing.T) {
 	}
 }
 
+// TestTheStatusBarStaysPut checks that the line at the bottom of the
+// window is always there, and that a message in it does not shift it.
+func TestTheStatusBarStaysPut(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	before, ok := tt.Find("状态栏位置")
+	if !ok {
+		t.Fatalf("窗口底部没有状态栏：%q", tt.Texts())
+	}
+	y := before.Center().Y
+
+	// Something happens: the message shows in the bar that is already
+	// there, and the bar does not move.
+	st.Toast.Set("已保存")
+	tt.Frame()
+	if !tt.HasText("已保存") {
+		t.Fatalf("消息没有显示出来：%q", tt.Texts())
+	}
+	after, ok := tt.Find("状态栏位置")
+	if !ok {
+		t.Fatalf("消息一来状态栏就没了：%q", tt.Texts())
+	}
+	if after.Center().Y != y {
+		t.Errorf("消息把状态栏挤动了：%v → %v", y, after.Center().Y)
+	}
+}
+
 // TestTheCommandsAreThere checks that the palette of the window has the
 // commands of the app.
 func TestTheCommandsAreThere(t *testing.T) {

@@ -82,12 +82,22 @@ func View(st *State) func() {
 	}
 }
 
-// toast is the line at the bottom of the window that says what just
-// happened. It goes away by itself.
+// toast is the line at the bottom of the window. It is always there: it
+// says where the request is, and what just happened. The line itself
+// does not come and go, so a message never shifts the rest of the
+// window.
 func toast(st *State) {
 	msg := st.Toast
-	ui.Show(func() bool { return msg.Get() != "" }, func() {
-		ui.Text(msg).Style(styToast)
+	ui.Row().Style(styStatus).Children(func() {
+		ui.Text(func() string { return statusWhere(st) }).
+			Style(s.Of(s.TextColor(colTextMuted), s.MaxWidth(520), s.SingleLine(true), s.Ellipsis("…"))).
+			Label("状态栏位置")
+		// The changes that are not saved yet say so.
+		ui.Show(func() bool { return st.Dirty.Get() }, func() {
+			ui.Text("  ·  未保存").Style(s.Of(s.TextColor(colAccent)))
+		})
+		ui.Spacer()
+		ui.Text(msg).Style(s.Of(s.TextColor(colText)))
 	})
 	// The message goes away after a while, so it does not stay in the way.
 	ui.Watch(msg.Get, func(text, prev string) {
@@ -100,6 +110,23 @@ func toast(st *State) {
 			}
 		})
 	})
+}
+
+// statusWhere says where the request being edited is: the collection it
+// is in and its path in it.
+func statusWhere(st *State) string {
+	path := st.Path.Peek()
+	if path == "" {
+		if col := st.Collection.Peek(); col != "" {
+			return "集合 " + col
+		}
+		return ""
+	}
+	col := st.RequestCollection.Peek()
+	if col == "" {
+		return path
+	}
+	return col + "/" + path
 }
 
 // newNameBox asks what the new request, folder or collection is called.

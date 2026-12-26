@@ -111,11 +111,13 @@ var (
 	styFail   = s.Of(s.TextColor(colDanger))
 	styWarn   = s.Of(s.TextColor(colWarning))
 	styScroll = s.Of(s.Height(s.Fill), s.Grow(1))
-	styToast  = s.Of(
-		s.Width(s.Fill),
-		s.Padding(8, 14),
-		s.FontSize(12),
-		s.TextColor(colText),
+	// styStatus is the line at the bottom of the window. It is always
+	// there, so a message coming and going never shifts the rest.
+	styStatus = s.Of(
+		s.Width(s.Fill), s.Height(28),
+		s.Padding(0, 14),
+		s.FontSize(11),
+		s.TextColor(colTextMuted),
 		s.Background(colSurfaceAlt),
 		s.BorderWidth(1), s.BorderColor(colBorder),
 	)
