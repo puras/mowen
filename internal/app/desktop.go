@@ -26,9 +26,6 @@ func (d Desktop) ChooseWorkspace(ctx context.Context) (string, error) {
 	if err := d.App.store.Open(path); err != nil {
 		return "", err
 	}
-	if err := d.App.store.Seed(); err != nil {
-		return "", err
-	}
 	_ = d.App.workspaceRemember()
 	return path, nil
 }

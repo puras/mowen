@@ -67,6 +67,33 @@ func TestCreateMakesAnEmptyWorkspace(t *testing.T) {
 	}
 }
 
+// TestOpeningAWorkspaceLeavesItEmpty checks that opening a workspace
+// never puts the sample in it: the sample is only written when the
+// user asks for it.
+func TestOpeningAWorkspaceLeavesItEmpty(t *testing.T) {
+	a := New()
+	w := Workspace{App: a}
+	path := filepath.Join(t.TempDir(), "空工作区")
+	if err := w.Open(path); err != nil {
+		t.Fatalf("打开工作区失败：%v", err)
+	}
+	if cols := w.Collections(); len(cols) != 0 {
+		t.Errorf("打开工作区不该塞示例集合：%v", cols)
+	}
+	if envs := w.App.store.ListEnvironments(); len(envs) != 0 {
+		t.Errorf("打开工作区不该塞示例环境：%v", envs)
+	}
+
+	// And opening it again, the next time the app starts, changes
+	// nothing either.
+	if err := w.Open(path); err != nil {
+		t.Fatalf("再打开一次失败：%v", err)
+	}
+	if cols := w.Collections(); len(cols) != 0 {
+		t.Errorf("再打开一次也不该塞示例集合：%v", cols)
+	}
+}
+
 // TestHomePathPutsANewWorkspaceInTheHome checks where a new workspace
 // goes when the user gives it a name.
 func TestHomePathPutsANewWorkspaceInTheHome(t *testing.T) {

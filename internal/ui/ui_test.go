@@ -505,6 +505,32 @@ func TestTheRightClickRenamesAndDeletes(t *testing.T) {
 	}
 }
 
+// TestANewWorkspaceIsEmptyAndSaysSo checks that a workspace that is
+// new has nothing in it, and that the window says so.
+func TestANewWorkspaceIsEmptyAndSaysSo(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	if !tt.HasText("还没有集合") {
+		t.Errorf("空工作区该说一声它还什么都没有：%q", tt.Texts())
+	}
+	if tt.HasText("示例") {
+		t.Errorf("空工作区里不该有示例：%q", tt.Texts())
+	}
+
+	// The user makes a collection: the word about nothing goes, and
+	// the little plus comes.
+	st.NewCollection("我的")
+	tt.Frame()
+	if tt.HasText("还没有集合") {
+		t.Errorf("已经有集合了，还说没有：%q", tt.Texts())
+	}
+	if _, ok := tt.Find("在当前集合里新建"); !ok {
+		t.Errorf("集合旁边没有新建的按钮：%q", tt.Texts())
+	}
+}
+
 // TestThePlusInTheTreeMakesAThing checks the little plus at the right of
 // the collection in use: it makes a request or a folder right there.
 func TestThePlusInTheTreeMakesAThing(t *testing.T) {

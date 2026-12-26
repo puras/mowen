@@ -44,12 +44,11 @@ type Workspace struct{ App *App }
 // Root returns the path of the workspace.
 func (w Workspace) Root() string { return w.App.store.Root() }
 
-// Open points the app at a workspace directory.
+// Open points the app at a workspace directory. Nothing is put into it:
+// a workspace is what the user makes in it. The sample is only written
+// when the user asks for it, on a workspace being made.
 func (w Workspace) Open(path string) error {
-	if err := w.App.store.Open(path); err != nil {
-		return err
-	}
-	return w.App.store.Seed()
+	return w.App.store.Open(path)
 }
 
 // Create makes a new workspace at the path, empty: nothing is put in it
@@ -132,9 +131,6 @@ func (w Workspace) OpenDefault() (string, error) {
 	}
 	path := filepath.Join(home, "mowen")
 	if err := w.App.store.Open(path); err != nil {
-		return "", err
-	}
-	if err := w.App.store.Seed(); err != nil {
 		return "", err
 	}
 	return path, nil

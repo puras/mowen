@@ -75,12 +75,19 @@ func collections(st *State) {
 		ui.Text("集合").Style(styLabel)
 		ui.Spacer()
 		ui.Text(st.Collection).Style(s.Of(s.FontSize(11), s.TextColor(colAccent))).Label("当前集合")
-		if st.Collection.Peek() != "" {
+		// The plus is there when there is a collection to put things in.
+		// It is made and unmade as the collection in use changes.
+		ui.Show(func() bool { return st.Collection.Get() != "" }, func() {
 			addButton(st)
-		}
+		})
 	})
 	ui.ScrollView().Style(styScroll).Children(func() {
 		cols := st.Collections
+		// A workspace that is new is empty: say so, and say what to do.
+		ui.Show(func() bool { return len(st.Collections.Get()) == 0 }, func() {
+			ui.Text("还没有集合。点上面的「新建集合」。").
+				Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(2, 0)))
+		})
 		ui.For(cols, func(c string) string { return c }, func(c string) {
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
 				ui.Text(c).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(colText), s.Grow(1), s.Cursor(s.CursorPointer))).

@@ -563,7 +563,8 @@ func (s *Store) ClearHistory() error {
 func (s *Store) DocsDir() string { return s.path("docs") }
 
 // Seed writes the sample collection and environment into a workspace that
-// has none yet, so the app is never empty on the first run.
+// has none yet. It is only called when the user asks for the sample: a
+// workspace is empty because the user has not made anything in it yet.
 func (s *Store) Seed() error {
 	if len(s.ListCollections()) > 0 {
 		return nil
