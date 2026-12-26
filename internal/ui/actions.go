@@ -243,11 +243,24 @@ func (s *State) NewRequestIn(collection, folder, name string) {
 func (s *State) AskNew(collection, folder, kind string) {
 	s.NewIn.Set(newTarget{Collection: collection, Folder: folder, Kind: kind})
 	s.NameText.Set("")
+	title := "新建请求"
+	switch kind {
+	case "folder":
+		title = "新建文件夹"
+	case "collection":
+		title = "新建集合"
+	}
+	s.NameTitle.Set(title)
+	s.NameMode.Set("new")
 	s.NameOpen.Set(true)
 }
 
 // MakeNew makes the item the user named in the box.
 func (s *State) MakeNew() {
+	if s.NameMode.Peek() == "rename" {
+		s.MakeRename()
+		return
+	}
 	target := s.NewIn.Peek()
 	name := strings.TrimSpace(s.NameText.Peek())
 	if name == "" {
@@ -263,6 +276,101 @@ func (s *State) MakeNew() {
 		s.NewRequestIn(target.Collection, target.Folder, name)
 	}
 	s.NameOpen.Set(false)
+}
+
+// AskRename opens the box that asks what the request or the folder is
+// called now.
+func (s *State) AskRename(collection, path string) {
+	s.RenameIn.Set(renameTarget{Collection: collection, Path: path})
+	s.NameText.Set("")
+	s.NameTitle.Set("重命名")
+	s.NameMode.Set("rename")
+	s.NameOpen.Set(true)
+}
+
+// MakeRename gives the request or the folder the name in the box.
+func (s *State) MakeRename() {
+	target := s.RenameIn.Peek()
+	name := strings.TrimSpace(s.NameText.Peek())
+	if name == "" {
+		s.Toast.Set("先给它起个名字")
+		return
+	}
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	// A request is a file, so its new name keeps the .json at the end.
+	newName := name
+	if strings.HasSuffix(target.Path, ".json") {
+		newName = name + ".json"
+	}
+	newPath, err := w.RenameEntry(target.Collection, target.Path, newName)
+	if err != nil {
+		s.Toast.Set("改不了名字：" + err.Error())
+		return
+	}
+	s.NameOpen.Set(false)
+	s.Refresh()
+	if s.Selected.Peek() == target.Path {
+		s.Selected.Set("")
+		s.LoadRequest(target.Collection, newPath)
+	}
+	s.Toast.Set("已改名为 " + name)
+}
+
+// CopyEntry puts a copy of a request or a folder beside it.
+func (s *State) CopyEntry(collection, path string) {
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	if _, err := w.CopyEntry(collection, path, ""); err != nil {
+		s.Toast.Set("复制不了：" + err.Error())
+		return
+	}
+	s.Refresh()
+	s.Toast.Set("已复制一份")
+}
+
+// DeleteEntry removes a request or a folder from the collection.
+func (s *State) DeleteEntry(collection, path string) {
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	if err := w.DeleteEntry(collection, path); err != nil {
+		s.Toast.Set("删不掉：" + err.Error())
+		return
+	}
+	if s.Selected.Peek() == path {
+		s.Selected.Set("")
+		s.Request.Set(model.Request{})
+	}
+	s.Refresh()
+	s.Toast.Set("已删除")
+}
+
+// DeleteCollection removes a collection and everything in it.
+func (s *State) DeleteCollection(name string) {
+	w, _, _, _, _, _, _, _, _ := s.Services()
+	if err := w.DeleteCollection(name); err != nil {
+		s.Toast.Set("删不掉：" + err.Error())
+		return
+	}
+	if s.Collection.Peek() == name {
+		s.Collection.Set("")
+	}
+	s.Refresh()
+	s.Toast.Set("已删除集合 " + name)
+}
+
+// AskConfirm asks the user to be sure before a thing that cannot be
+// undone is done.
+func (s *State) AskConfirm(text string, do func()) {
+	s.ConfirmText.Set(text)
+	s.confirmDo = do
+	s.ConfirmOpen.Set(true)
+}
+
+// Confirm does the thing the user was asked about.
+func (s *State) Confirm() {
+	s.ConfirmOpen.Set(false)
+	if s.confirmDo != nil {
+		s.confirmDo()
+		s.confirmDo = nil
+	}
 }
 
 // NewCollection makes a collection in the workspace.

@@ -58,14 +58,26 @@ func collections(st *State) {
 		ui.Text("集合").Style(styLabel)
 		ui.Spacer()
 		ui.Text(st.Collection).Style(s.Of(s.FontSize(11), s.TextColor(colAccent))).Label("当前集合")
+		if st.Collection.Peek() != "" {
+			addButton(st)
+		}
 	})
 	ui.ScrollView().Style(styScroll).Children(func() {
 		cols := st.Collections
 		ui.For(cols, func(c string) string { return c }, func(c string) {
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
 				ui.Text(c).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(colText), s.Grow(1), s.Cursor(s.CursorPointer))).
+					Label("集合 " + c).
 					OnClick(func() { st.SelectCollection(c) })
-				addButton(st, c, "")
+			}).PopoverMenu(func(m *ui.Menu) {
+				m.Item("新建请求").OnClick(func() { st.AskNew(c, "", "request") })
+				m.Item("新建文件夹").OnClick(func() { st.AskNew(c, "", "folder") })
+				m.Separator()
+				m.Item("删除集合").Danger().OnClick(func() {
+					st.AskConfirm("删掉集合「"+c+"」和里面的所有东西？", func() {
+						st.DeleteCollection(c)
+					})
+				})
 			})
 		})
 		ui.Divider()
@@ -73,18 +85,15 @@ func collections(st *State) {
 	})
 }
 
-// addButton is the little plus at the right of a collection or a folder:
-// it makes a request or a folder right there, where the user is looking.
-func addButton(st *State, collection, folder string) {
+// addButton is the little plus at the right of the collection in use: it
+// makes a request or a folder right there, where the user is looking.
+func addButton(st *State) {
 	menu := func(m *ui.Menu) {
-		m.Item("新建请求").OnClick(func() { st.AskNew(collection, folder, "request") })
-		m.Item("新建文件夹").OnClick(func() { st.AskNew(collection, folder, "folder") })
+		col := st.Collection.Peek()
+		m.Item("新建请求").OnClick(func() { st.AskNew(col, "", "request") })
+		m.Item("新建文件夹").OnClick(func() { st.AskNew(col, "", "folder") })
 	}
-	where := collection
-	if folder != "" {
-		where = folder
-	}
-	ui.Button("+").Label("在 " + where + " 里新建").
+	ui.Button("+").Label("在当前集合里新建").
 		Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted), s.Padding(2, 6))).
 		PopoverMenuButton(menu)
 }
@@ -98,17 +107,38 @@ func collectionTree(st *State) {
 		func(n model.TreeNode) string { return n.Path },
 		func(n model.TreeNode) []model.TreeNode { return n.Children },
 		func(n model.TreeNode, row ui.TreeRow) {
+			col := st.Collection.Peek()
 			if n.Type == model.NodeRequest {
 				ui.Row().Style(s.Gap(8)).Children(func() {
 					ui.Text(n.Method).Style(s.Of(s.FontSize(10), s.TextColor(methodColor(n.Method)), s.Width(44)))
-					ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText)))
+					ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText))).Label("请求 " + n.Name)
+				}).PopoverMenu(func(m *ui.Menu) {
+					m.Item("重命名").OnClick(func() { st.AskRename(col, n.Path) })
+					m.Item("复制一份").OnClick(func() { st.CopyEntry(col, n.Path) })
+					m.Separator()
+					m.Item("删除").Danger().OnClick(func() {
+						st.AskConfirm("删掉请求「"+n.Name+"」？", func() {
+							st.DeleteEntry(col, n.Path)
+						})
+					})
 				})
 				return
 			}
-			// A folder can hold more, so the little plus sits at its right.
+			// A folder holds more, so the menu of it can make more.
+			folder := parentFolder(n.Path)
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
-				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Grow(1)))
-				addButton(st, st.Collection.Peek(), parentFolder(n.Path))
+				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Grow(1))).Label("文件夹 " + n.Name)
+			}).PopoverMenu(func(m *ui.Menu) {
+				m.Item("新建请求").OnClick(func() { st.AskNew(col, folder, "request") })
+				m.Item("新建文件夹").OnClick(func() { st.AskNew(col, folder, "folder") })
+				m.Separator()
+				m.Item("重命名").OnClick(func() { st.AskRename(col, n.Path) })
+				m.Item("复制一份").OnClick(func() { st.CopyEntry(col, n.Path) })
+				m.Item("删除").Danger().OnClick(func() {
+					st.AskConfirm("删掉文件夹「"+n.Name+"」和里面的所有东西？", func() {
+						st.DeleteEntry(col, n.Path)
+					})
+				})
 			})
 		},
 	).Select(selected).

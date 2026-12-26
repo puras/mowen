@@ -20,6 +20,12 @@ type newTarget struct {
 	Kind       string // "request", "folder" or "collection"
 }
 
+// renameTarget is the thing that is being renamed, and where it is.
+type renameTarget struct {
+	Collection string
+	Path       string
+}
+
 // State is everything the window shows. It lives as long as the app does,
 // so every pane shares it, and it is made of signals: when one changes, the
 // elements that read it follow, and nothing else is laid out again.
@@ -68,9 +74,17 @@ type State struct {
 
 	// The item the user is making: in which collection, in which folder,
 	// and whether it is a request or a folder.
-	NewIn    *ui.Signal[newTarget]
-	NameOpen *ui.Signal[bool]
-	NameText *ui.Signal[string]
+	NewIn     *ui.Signal[newTarget]
+	NameOpen  *ui.Signal[bool]
+	NameText  *ui.Signal[string]
+	NameTitle *ui.Signal[string]
+	NameMode  *ui.Signal[string] // "new" or "rename"
+	RenameIn  *ui.Signal[renameTarget]
+
+	// The confirmation of a thing that cannot be undone.
+	ConfirmOpen *ui.Signal[bool]
+	ConfirmText *ui.Signal[string]
+	confirmDo   func()
 
 	// The tabs of the request builder.
 	Tab *ui.Signal[int]
@@ -157,6 +171,11 @@ func NewState(a *app.App) *State {
 	s.NewIn = ui.NewSignal(newTarget{})
 	s.NameOpen = ui.NewSignal(false)
 	s.NameText = ui.NewSignal("")
+	s.NameTitle = ui.NewSignal("新建")
+	s.NameMode = ui.NewSignal("new")
+	s.RenameIn = ui.NewSignal(renameTarget{})
+	s.ConfirmOpen = ui.NewSignal(false)
+	s.ConfirmText = ui.NewSignal("")
 	s.Palette = command.NewState()
 	s.Palette.Label = "命令"
 	s.Tab = ui.NewSignal(0)

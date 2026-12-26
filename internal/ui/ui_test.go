@@ -202,8 +202,109 @@ func TestTheNewPanelMakesARequest(t *testing.T) {
 	}
 }
 
+// TestTheRightClickMakesAThing checks the menu of the right button on a
+// collection: it makes a request or a folder right there.
+func TestTheRightClickMakesAThing(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	tt.Frame()
+
+	// The right button on the collection opens its menu.
+	if err := tt.RightClick("集合 测试"); err != nil {
+		t.Fatalf("右键点不到集合：%v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("新建文件夹") {
+		t.Fatalf("右键菜单没有打开：%q", tt.Texts())
+	}
+
+	// Choosing a folder in the menu opens the box that asks its name.
+	if err := tt.Click("新建文件夹"); err != nil {
+		t.Fatalf("点不到新建文件夹：%v", err)
+	}
+	tt.Frame()
+	if !st.NameOpen.Peek() {
+		t.Fatal("新建文件夹的框没有打开")
+	}
+	if st.NewIn.Peek().Kind != "folder" {
+		t.Errorf("要新建的不是文件夹：%q", st.NewIn.Peek().Kind)
+	}
+	if st.NewIn.Peek().Collection != "测试" {
+		t.Errorf("建错了集合：%q", st.NewIn.Peek().Collection)
+	}
+
+	st.NameText.Set("示例")
+	st.MakeNew()
+	tt.Frame()
+
+	dir := filepath.Join(st.Workspace.Peek(), "collections", "测试", "示例")
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("文件夹没有建出来：%v", err)
+	}
+}
+
+// TestTheRightClickRenamesAndDeletes checks the menu of the right button
+// on a request: it renames it, copies it and deletes it.
+func TestTheRightClickRenamesAndDeletes(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.NewCollection("测试")
+	st.Collection.Set("测试")
+	st.NewRequest("问候", "")
+	tt.Frame()
+
+	// The right button on the request opens its menu.
+	if err := tt.RightClick("请求 问候"); err != nil {
+		t.Fatalf("右键点不到请求：%v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("重命名") {
+		t.Fatalf("右键菜单没有打开：%q", tt.Texts())
+	}
+
+	// Renaming asks for the new name.
+	if err := tt.Click("重命名"); err != nil {
+		t.Fatalf("点不到重命名：%v", err)
+	}
+	tt.Frame()
+	if !st.NameOpen.Peek() {
+		t.Fatal("重命名的框没有打开")
+	}
+	st.NameText.Set("你好")
+	st.MakeNew()
+	tt.Frame()
+
+	renamed := filepath.Join(st.Workspace.Peek(), "collections", "测试", "你好.json")
+	if _, err := os.Stat(renamed); err != nil {
+		t.Fatalf("没有改名：%v", err)
+	}
+
+	// The right button on it again, to delete it.
+	if err := tt.RightClick("请求 你好"); err != nil {
+		t.Fatalf("右键点不到请求：%v", err)
+	}
+	tt.Frame()
+	if err := tt.Click("删除"); err != nil {
+		t.Fatalf("点不到删除：%v", err)
+	}
+	tt.Frame()
+	if !st.ConfirmOpen.Peek() {
+		t.Fatal("删除前没有问一声")
+	}
+	st.Confirm()
+	tt.Frame()
+
+	if _, err := os.Stat(renamed); err == nil {
+		t.Fatal("请求还在")
+	}
+}
+
 // TestThePlusInTheTreeMakesAThing checks the little plus at the right of
-// a collection: it makes a request or a folder right there.
+// the collection in use: it makes a request or a folder right there.
 func TestThePlusInTheTreeMakesAThing(t *testing.T) {
 	st := newTestState(t)
 	tt := ui.NewTester(View(st), 1320, 840)
@@ -214,12 +315,12 @@ func TestThePlusInTheTreeMakesAThing(t *testing.T) {
 
 	// The plus of the collection is there, and it says where it makes
 	// things.
-	if _, ok := tt.Find("在 测试 里新建"); !ok {
+	if _, ok := tt.Find("在当前集合里新建"); !ok {
 		t.Fatalf("集合旁边没有新建的按钮：%q", tt.Texts())
 	}
 
 	// Clicking it opens the menu.
-	if err := tt.Click("在 测试 里新建"); err != nil {
+	if err := tt.Click("在当前集合里新建"); err != nil {
 		t.Fatalf("点不到新建按钮：%v", err)
 	}
 	tt.Frame()

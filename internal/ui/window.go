@@ -40,6 +40,7 @@ func View(st *State) func() {
 		command.Palette(st.Palette, st.Commands(), st.RunCommand)
 
 		newNameBox(st)
+		confirmBox(st)
 
 		ui.Column().Style(styApp).Children(func() {
 			toolbar(st)
@@ -96,27 +97,33 @@ func toast(st *State) {
 
 // newNameBox asks what the new request, folder or collection is called.
 // It is the one place a new thing is made, so the user never has to hunt
-// for a panel to do it.
+// for a panel to do it. The same box renames a thing.
 func newNameBox(st *State) {
 	ui.Dialog(st.NameOpen, func(panel ui.Element) {
 		ui.Column().Style(s.Of(s.Width(320), s.Gap(10))).Children(func() {
-			ui.Text(func() string {
-				switch st.NewIn.Peek().Kind {
-				case "folder":
-					return "新建文件夹"
-				case "collection":
-					return "新建集合"
-				default:
-					return "新建请求"
-				}
-			}).Style(styTitle)
+			ui.Text(st.NameTitle).Style(styTitle)
 			name := ui.TextInput(st.NameText)
 			name.Label("名称")
 			name.Focus()
 			name.OnSubmit(func() { st.MakeNew() })
 			ui.Row().Style(s.Of(s.Gap(8), s.Justify(s.End))).Children(func() {
 				ui.Button("取消").OnClick(func() { st.NameOpen.Set(false) })
-				ui.PrimaryButton("创建").OnClick(func() { st.MakeNew() })
+				ui.PrimaryButton("确定").OnClick(func() { st.MakeNew() })
+			})
+		})
+	})
+}
+
+// confirmBox asks the user to be sure before a thing that cannot be
+// undone is done.
+func confirmBox(st *State) {
+	ui.Dialog(st.ConfirmOpen, func(panel ui.Element) {
+		ui.Column().Style(s.Of(s.Width(320), s.Gap(12))).Children(func() {
+			ui.Text(st.ConfirmText).Style(s.Of(s.FontSize(13), s.TextColor(colText), s.Wrap(true)))
+			ui.Row().Style(s.Of(s.Gap(8), s.Justify(s.End))).Children(func() {
+				ui.Button("取消").OnClick(func() { st.ConfirmOpen.Set(false) })
+				ui.PrimaryButton("确定").Style(s.Of(s.Background(colDanger), s.TextColor(colBackground))).
+					OnClick(func() { st.Confirm() })
 			})
 		})
 	})
