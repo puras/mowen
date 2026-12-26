@@ -246,6 +246,38 @@ func TestTheRightClickMakesAThing(t *testing.T) {
 	}
 }
 
+// TestTheWelcomePanelTakesAPathOrAFolder checks that the workspace can
+// be named by hand or picked with the folder chooser.
+func TestTheWelcomePanelTakesAPathOrAFolder(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.Panel.Set("welcome")
+	tt.Frame()
+	if !tt.HasText("浏览…") {
+		t.Errorf("没有选文件夹的入口：%q", tt.Texts())
+	}
+
+	// A name on its own goes into the home directory of the user, and
+	// the app says where that is.
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skipf("没有主目录：%v", err)
+	}
+	st.WelcomeName.Set("我的工作区")
+	tt.Frame()
+	if !tt.HasText(filepath.Join(home, "我的工作区")) {
+		t.Errorf("没有告诉用户工作区会在哪：%q", tt.Texts())
+	}
+
+	// A full path is taken as it is.
+	st.WelcomeName.Set("/tmp/我的工作区")
+	tt.Frame()
+	if !tt.HasText("/tmp/我的工作区") {
+		t.Errorf("全路径没有被用上：%q", tt.Texts())
+	}
+}
+
 // TestTheFirstRunAsksForAWorkspace checks that the app asks for a
 // workspace instead of making a default one behind the back of the user.
 func TestTheFirstRunAsksForAWorkspace(t *testing.T) {

@@ -53,17 +53,33 @@ func (w Workspace) Open(path string) error {
 }
 
 // Create makes a new workspace at the path, empty: nothing is put in it
-// but its folders, so what is in it is what the user makes.
+// but its folders, so what is in it is what the user makes. A path that
+// holds a workspace already is opened, not made again.
 func (w Workspace) Create(path string, sample bool) error {
 	if path == "" {
 		return errors.New("没有指定工作区")
 	}
-	if _, err := os.Stat(path); err == nil {
-		entries, err := os.ReadDir(path)
-		if err == nil && len(entries) > 0 {
-			return fmt.Errorf("%s 里已经有东西了", path)
-		}
+	if w.IsWorkspace(path) {
+		return w.open(path, sample)
 	}
+	if entries, err := os.ReadDir(path); err == nil && len(entries) > 0 {
+		return fmt.Errorf("%s 里已经有东西了", path)
+	}
+	return w.open(path, sample)
+}
+
+// IsWorkspace tells whether the path holds a workspace already.
+func (w Workspace) IsWorkspace(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(path, "collections"))
+	return err == nil && info.IsDir()
+}
+
+// open points the app at the workspace and seeds it when it should have
+// the sample in it.
+func (w Workspace) open(path string, sample bool) error {
 	if err := w.App.store.Open(path); err != nil {
 		return err
 	}

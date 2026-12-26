@@ -9,7 +9,20 @@ import (
 // asks the user to make one, instead of making a default behind their
 // back: the workspace is the user's own folder, and they should say
 // where it is.
+//
+// The folder can be named by hand or picked with the folder chooser of
+// the system, the way the other apps do it.
 func welcomePane(st *State) {
+	// The path the workspace will have, as the user types it.
+	where := func() string {
+		w, _, _, _, _, _, _, _, _ := st.Services()
+		path, err := w.HomePath(st.WelcomeName.Get())
+		if err != nil {
+			return "还没说工作区在哪"
+		}
+		return "工作区在：" + path
+	}
+
 	ui.Column().Style(s.Of(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Gap(14), s.Padding(48),
@@ -23,8 +36,13 @@ func welcomePane(st *State) {
 		ui.Text("工作区就是一个装请求和集合的普通文件夹：放在你自己的电脑上，可以整个丢进 git，也可以随时删掉。这里的东西不上传到任何地方。").
 			Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Wrap(true), s.Width(560)))
 
-		ui.TextInput(st.WelcomeName).Style(s.Of(s.Width(320))).Placeholder("mowen").Label("工作区名字")
-		ui.Text("放在你的主目录下；写全路径也行，比如 /Users/你/工作区").Style(styMuted)
+		// The path, written by hand, or picked from the disk.
+		ui.Row().Style(s.Of(s.Gap(8))).Children(func() {
+			ui.TextInput(st.WelcomeName).Style(s.Of(s.Width(400))).Placeholder("mowen 或 /Users/你/工作区").Label("工作区位置")
+			ui.Button("浏览…").OnClick(func() { st.ChooseWorkspaceFolder() })
+		})
+		ui.Text(where).Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
+		ui.Text("只写名字就放在你的主目录下；写全路径就放那里。选好了文件夹，它就是工作区的根目录。").Style(styMuted)
 
 		ui.Row().Style(s.Of(s.Gap(8))).Children(func() {
 			ui.PrimaryButton("创建工作区").OnClick(func() { st.CreateWorkspace(false) })

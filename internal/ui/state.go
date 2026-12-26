@@ -382,6 +382,21 @@ func (s *State) OpenWorkspace() {
 	s.Refresh()
 }
 
+// ChooseWorkspaceFolder asks the user for a folder and puts its path in
+// the box of the welcome panel, so the workspace can be made there.
+func (s *State) ChooseWorkspaceFolder() {
+	_, _, _, _, _, _, _, _, desktop := s.Services()
+	path, err := desktop.PickFolder(context.Background(), "选一个文件夹做工作区")
+	if err != nil {
+		s.Toast.Set("选不了：" + err.Error())
+		return
+	}
+	if path == "" {
+		return
+	}
+	s.WelcomeName.Set(path)
+}
+
 // CreateWorkspace makes a new workspace with the name the user gave it.
 // The workspace is empty, unless the user asked for the sample one.
 func (s *State) CreateWorkspace(sample bool) {

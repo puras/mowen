@@ -33,6 +33,21 @@ func (d Desktop) ChooseWorkspace(ctx context.Context) (string, error) {
 	return path, nil
 }
 
+// PickFolder asks the user for a folder and returns its path. It does
+// not open anything: the caller decides what to do with the folder.
+func (d Desktop) PickFolder(ctx context.Context, title string) (string, error) {
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Parent:            mygo.CallerWindow(ctx),
+		Title:             title,
+		Directory:         true,
+		CreateDirectories: true,
+	})
+	if err != nil || len(paths) == 0 {
+		return "", err
+	}
+	return paths[0], nil
+}
+
 // SaveFile asks the user where to write a file and writes it.
 func (d Desktop) SaveFile(ctx context.Context, name, content string) (string, error) {
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{

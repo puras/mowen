@@ -42,12 +42,28 @@ func TestCreateMakesAnEmptyWorkspace(t *testing.T) {
 		t.Errorf("新工作区里不该有东西：%v", entries)
 	}
 
-	// A workspace that has something in it is not written over.
-	if err := os.WriteFile(filepath.Join(dir, "有的东西"), []byte("x"), 0o644); err != nil {
+	// A folder that has something in it is not written over.
+	other := filepath.Join(t.TempDir(), "别的文件夹")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatalf("建目录失败：%v", err)
+	}
+	if err := os.WriteFile(filepath.Join(other, "有的东西"), []byte("x"), 0o644); err != nil {
 		t.Fatalf("写文件失败：%v", err)
 	}
-	if err := w.Create(dir, false); err == nil {
+	if err := w.Create(other, false); err == nil {
 		t.Error("往有东西的目录里建工作区，应该拦下来")
+	}
+
+	// A folder that holds a workspace already is opened, not made again.
+	again := filepath.Join(t.TempDir(), "已有工作区")
+	if err := w.Create(again, false); err != nil {
+		t.Fatalf("建工作区失败：%v", err)
+	}
+	if err := w.Create(again, false); err != nil {
+		t.Errorf("已有的工作区该能再打开：%v", err)
+	}
+	if !w.IsWorkspace(again) {
+		t.Error("这该是一个工作区")
 	}
 }
 
