@@ -41,6 +41,25 @@ func TestSeedCreatesSampleCollection(t *testing.T) {
 	}
 }
 
+func TestDeleteEnvironmentWithoutSecrets(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	// An environment without secrets has no secrets file, and deleting
+	// it is nothing to complain about.
+	if err := s.SaveEnvironment(model.Environment{Name: "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteEnvironment("dev"); err != nil {
+		t.Fatalf("deleting an environment without secrets failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "environments", "dev.json")); !os.IsNotExist(err) {
+		t.Fatalf("the environment file is still there: %v", err)
+	}
+}
+
 func TestSaveAndLoadRequest(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir)

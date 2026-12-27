@@ -251,6 +251,44 @@ func TestSecretsStayOutOfTheEnvironmentFile(t *testing.T) {
 	}
 }
 
+func TestTheEnvironmentIsRenamedWithItsVariablesAndSecrets(t *testing.T) {
+	a := newApp(t)
+	envs := Environments{App: a}
+	if err := envs.Save(model.Environment{Name: "old", Variables: map[string]string{"host": "example.com"}}); err != nil {
+		t.Fatalf("保存环境失败：%v", err)
+	}
+	if err := envs.SetSecret("old", "token", "s3cr3t"); err != nil {
+		t.Fatalf("保存密钥失败：%v", err)
+	}
+	if err := envs.Use("old"); err != nil {
+		t.Fatalf("切换环境失败：%v", err)
+	}
+
+	if err := envs.Rename("old", "new"); err != nil {
+		t.Fatalf("改不了名字：%v", err)
+	}
+
+	// The old file is gone, and the new one holds the variables.
+	if _, err := os.Stat(filepath.Join(a.store.Root(), "environments", "old.json")); !os.IsNotExist(err) {
+		t.Fatalf("旧的环境文件还在：%v", err)
+	}
+	env, err := envs.Load("new")
+	if err != nil {
+		t.Fatalf("读不了环境：%v", err)
+	}
+	if env.Variables["host"] != "example.com" {
+		t.Fatalf("变量没跟着改名：%v", env.Variables)
+	}
+	// The secrets go with it too.
+	if names := envs.SecretNames("new"); len(names) != 1 || names[0] != "token" {
+		t.Fatalf("密钥没跟着改名：%v", names)
+	}
+	// The environment in use keeps being in use.
+	if envs.Current() != "new" {
+		t.Fatalf("用的还是旧环境：%q", envs.Current())
+	}
+}
+
 func TestSendRunsTheRequestAndChecksItsAssertions(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

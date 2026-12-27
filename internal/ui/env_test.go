@@ -153,6 +153,103 @@ func TestTheEnvironmentPanelShowsTheVariables(t *testing.T) {
 	}
 }
 
+// TestTheEnvironmentIsRenamed checks that the environment takes the new
+// name the user gives it, with its variables, and that the panel shows
+// the new name.
+func TestTheEnvironmentIsRenamed(t *testing.T) {
+	st := newTestState(t)
+	st.NewEnvironment()
+	old := st.EnvEdit.Peek()
+	addEnvVar(t, st, "host", "example.com")
+
+	st.AskRenameEnv(old)
+	if !st.NameOpen.Peek() {
+		t.Fatal("重命名的框没有打开")
+	}
+	st.NameText.Set("上线")
+	st.MakeNew()
+	st.Panel.Set("env")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	if st.NameOpen.Peek() {
+		t.Error("改完名字框没有关上")
+	}
+	if !tt.HasText("上线") {
+		t.Fatalf("面板里没有新名字：%q", tt.Texts())
+	}
+	if tt.HasText(old) {
+		t.Fatalf("面板里还有旧名字：%q", tt.Texts())
+	}
+	// The variables went with it.
+	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	env, err := envSvc.Load("上线")
+	if err != nil {
+		t.Fatalf("读不了环境：%v", err)
+	}
+	if env.Variables["host"] != "example.com" {
+		t.Fatalf("变量没跟着改名：%v", env.Variables)
+	}
+	if _, err := envSvc.Load(old); err == nil {
+		t.Fatalf("旧的环境还在：%v", old)
+	}
+}
+
+// TestTheEnvironmentIsDeleted checks that deleting an environment takes
+// it and its variables away.
+func TestTheEnvironmentIsDeleted(t *testing.T) {
+	st := newTestState(t)
+	st.NewEnvironment()
+	name := st.EnvEdit.Peek()
+	addEnvVar(t, st, "host", "example.com")
+	st.UseEnv(name)
+
+	st.AskConfirm("删掉环境？", func() { st.DeleteEnv(name) })
+	st.Confirm()
+	st.Toast.Set("")
+	st.Panel.Set("env")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	if tt.HasText(name) {
+		t.Fatalf("环境还在面板里：%q", tt.Texts())
+	}
+	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	if _, err := envSvc.Load(name); err == nil {
+		t.Fatalf("环境还在磁盘上：%v", name)
+	}
+	// Nothing is in use any more.
+	if st.Env.Peek() != "" {
+		t.Fatalf("还在用那个环境：%q", st.Env.Peek())
+	}
+}
+
+// TestAVariableIsDeleted checks that deleting a variable takes it away
+// from the environment.
+func TestAVariableIsDeleted(t *testing.T) {
+	st := newTestState(t)
+	st.NewEnvironment()
+	name := st.EnvEdit.Peek()
+	addEnvVar(t, st, "host", "example.com")
+	addEnvVar(t, st, "port", "8080")
+
+	// The first variable goes away.
+	rows := st.EnvRows.Peek()
+	st.SetEnvVars(dropEnvRow(rows, rows[0].ID))
+
+	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	env, err := envSvc.Load(name)
+	if err != nil {
+		t.Fatalf("读不了环境：%v", err)
+	}
+	if _, ok := env.Variables["host"]; ok {
+		t.Fatalf("删掉的变量还在：%v", env.Variables)
+	}
+	if env.Variables["port"] != "8080" {
+		t.Fatalf("留下的变量没了：%v", env.Variables)
+	}
+}
+
 // TestTheVariablesOfTheEnvironmentAreWritten checks that changing the
 // value of a variable keeps the change, and that a variable whose name
 // is empty is not kept.

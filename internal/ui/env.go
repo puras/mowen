@@ -56,7 +56,7 @@ func envPane(st *State) {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(16))).Children(func() {
 			// The environments are on the left, and the variables
 			// of the one being edited on the right.
-			ui.Column().Style(s.Of(s.Width(300), s.Height(s.Fill), s.Gap(6))).Children(func() {
+			ui.Column().Style(s.Of(s.Width(340), s.Height(s.Fill), s.Gap(6))).Children(func() {
 				ui.ScrollView().Style(styScroll).Children(func() {
 					ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(10))).Children(func() {
 						ui.For(st.Environments, func(e model.Environment) string { return e.Name }, func(e model.Environment) {
@@ -91,7 +91,10 @@ func envCard(st *State, e model.Environment) {
 		ui.Row().Style(styRow).Children(func() {
 			ui.Button("使用").Disabled(inUse).OnClick(func() { st.UseEnv(e.Name) })
 			ui.Button("变量").OnClick(func() { st.EditEnvVars(e.Name) })
-			ui.Button("删除").OnClick(func() { st.DeleteEnv(e.Name) })
+			ui.Button("重命名").OnClick(func() { st.AskRenameEnv(e.Name) })
+			ui.Button("删除").OnClick(func() {
+				st.AskConfirm("删掉环境「"+e.Name+"」和它的变量？", func() { st.DeleteEnv(e.Name) })
+			})
 		})
 	})
 }

@@ -647,7 +647,12 @@ func (s *Store) DeleteEnvironment(name string) error {
 	if err := os.Remove(s.path("environments", name+".json")); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return os.Remove(s.path("environments", name+".secrets.json"))
+	// An environment without secrets has no secrets file, and that is
+	// nothing to complain about.
+	if err := os.Remove(s.path("environments", name+".secrets.json")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // LoadSecrets reads the secrets of an environment. They live in their own

@@ -261,8 +261,12 @@ func (s *State) AskNew(collection, folder, kind string) {
 
 // MakeNew makes the item the user named in the box.
 func (s *State) MakeNew() {
-	if s.NameMode.Peek() == "rename" {
+	switch s.NameMode.Peek() {
+	case "rename":
 		s.MakeRename()
+		return
+	case "env":
+		s.MakeRenameEnv()
 		return
 	}
 	target := s.NewIn.Peek()
@@ -317,6 +321,53 @@ func (s *State) MakeRename() {
 		s.Selected.Set("")
 		s.LoadRequest(target.Collection, newPath)
 	}
+	s.Toast.Set("已改名为 " + name)
+}
+
+// AskRenameEnv opens the box that asks what the environment is called
+// now. Its name is in the box already, so only the part that changes
+// has to be typed.
+func (s *State) AskRenameEnv(name string) {
+	s.EnvRenameIn.Set(name)
+	s.NameText.Set(name)
+	s.NameTitle.Set("重命名环境")
+	s.NameMode.Set("env")
+	s.NameOpen.Set(true)
+}
+
+// MakeRenameEnv gives the environment the name in the box, with its
+// variables and its secrets.
+func (s *State) MakeRenameEnv() {
+	old := s.EnvRenameIn.Peek()
+	name := strings.TrimSpace(s.NameText.Peek())
+	if name == "" {
+		s.Toast.Set("先给它起个名字")
+		return
+	}
+	if name == old {
+		s.NameOpen.Set(false)
+		return
+	}
+	// Two environments of one name would be one environment.
+	for _, e := range s.Environments.Peek() {
+		if e.Name == name {
+			s.Toast.Set("已经有叫「" + name + "」的环境了")
+			return
+		}
+	}
+	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	if err := envSvc.Rename(old, name); err != nil {
+		s.Toast.Set("改不了名字：" + err.Error())
+		return
+	}
+	// The environment being edited keeps being edited, under its new
+	// name.
+	if s.EnvEdit.Peek() == old {
+		s.EnvEdit.Set(name)
+	}
+	s.NameOpen.Set(false)
+	s.Refresh()
+	s.EditEnvVars(name)
 	s.Toast.Set("已改名为 " + name)
 }
 

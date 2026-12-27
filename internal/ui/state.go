@@ -113,8 +113,11 @@ type State struct {
 	NameOpen  *ui.Signal[bool]
 	NameText  *ui.Signal[string]
 	NameTitle *ui.Signal[string]
-	NameMode  *ui.Signal[string] // "new" or "rename"
+	NameMode  *ui.Signal[string] // "new", "rename" or "env"
 	RenameIn  *ui.Signal[renameTarget]
+
+	// EnvRenameIn is the environment being renamed.
+	EnvRenameIn *ui.Signal[string]
 
 	// The confirmation of a thing that cannot be undone.
 	ConfirmOpen *ui.Signal[bool]
@@ -217,6 +220,7 @@ func NewState(a *app.App) *State {
 	s.NameTitle = ui.NewSignal("新建")
 	s.NameMode = ui.NewSignal("new")
 	s.RenameIn = ui.NewSignal(renameTarget{})
+	s.EnvRenameIn = ui.NewSignal("")
 	s.ConfirmOpen = ui.NewSignal(false)
 	s.ConfirmText = ui.NewSignal("")
 	s.Palette = command.NewState()

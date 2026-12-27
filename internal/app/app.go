@@ -344,6 +344,34 @@ func (e Environments) Save(env model.Environment) error {
 // Delete removes an environment.
 func (e Environments) Delete(name string) error { return e.App.store.DeleteEnvironment(name) }
 
+// Rename gives an environment another name: its file is written under the
+// new name, with its variables and its secrets, and the old one is gone.
+// The environment in use keeps being in use, under its new name.
+func (e Environments) Rename(old, name string) error {
+	env, err := e.App.store.LoadEnvironment(old)
+	if err != nil {
+		return err
+	}
+	env.Name = name
+	if err := e.App.store.SaveEnvironment(env); err != nil {
+		return err
+	}
+	// The secrets go with the environment.
+	secrets := e.App.store.LoadSecrets(old)
+	if len(secrets) > 0 {
+		if err := e.App.store.SaveSecrets(name, secrets); err != nil {
+			return err
+		}
+	}
+	if err := e.App.store.DeleteEnvironment(old); err != nil {
+		return err
+	}
+	if e.Current() == old {
+		_ = e.Use(name)
+	}
+	return nil
+}
+
 // Current returns the name of the environment in use.
 func (e Environments) Current() string {
 	e.App.mu.RLock()
