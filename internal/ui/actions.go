@@ -430,11 +430,23 @@ func (s *State) NewFolderIn(collection, parent, name string) {
 // NewEnvironment makes an environment in the workspace.
 func (s *State) NewEnvironment() {
 	_, _, envSvc, _, _, _, _, _, _ := s.Services()
-	env := model.Environment{Name: "新环境"}
+	// The name is one of its own, so a new environment never writes
+	// over the variables of another one.
+	name := "新环境"
+	for i := 2; ; i++ {
+		if _, err := envSvc.Load(name); err != nil {
+			break
+		}
+		name = "新环境 " + itoa(i)
+	}
+	env := model.Environment{Name: name}
 	if err := envSvc.Save(env); err != nil {
 		s.Toast.Set("建不了：" + err.Error())
 		return
 	}
 	s.Refresh()
+	// The variables of the new environment are shown, so they can be
+	// written right away.
+	s.EditEnvVars(name)
 	s.Toast.Set("已建环境")
 }

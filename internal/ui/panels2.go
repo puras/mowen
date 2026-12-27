@@ -2,13 +2,10 @@ package ui
 
 import (
 	"context"
-	"sort"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-
-	"mowen/internal/model"
 )
 
 // aiPane is where the AI writes the documentation of a request, suggests
@@ -77,77 +74,6 @@ func importPane(st *State) {
 			ui.Button("导入").OnClick(func() { st.ImportText(context.Background(), kind.Peek(), text.Peek()) })
 		})
 	})
-}
-
-// envPane is where the environments are listed and made. An environment
-// works for the whole workspace: it has nothing to do with the
-// collections, so every request uses it.
-func envPane(st *State) {
-	envs := st.Environments
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
-		paneHeader(st, "环境")
-		ui.Row().Style(styRow).Children(func() {
-			ui.Button("新建环境").OnClick(func() { st.NewEnvironment() })
-			ui.Spacer()
-			ui.Text("当前环境").Style(styLabel)
-			ui.Text(func() string {
-				if name := st.Env.Get(); name != "" {
-					return name
-				}
-				return "没有"
-			}).Style(s.Of(s.FontSize(12), s.TextColor(colAccent)))
-		})
-		ui.Text("环境对整个工作区生效，与集合无关。").
-			Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
-		ui.ScrollView().Style(styScroll).Children(func() {
-			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
-				ui.For(envs, func(e model.Environment) string { return e.Name }, func(e model.Environment) {
-					// The environment in use says so, and cannot be
-					// taken again.
-					inUse := func() bool { return st.Env.Get() == e.Name }
-					ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-						ui.Text(e.Name).Style(s.Of(
-							s.FontSize(13),
-							s.TextColor(colText),
-							s.When(inUse, s.TextColor(colAccent), s.FontWeight(s.Semibold)),
-						))
-						ui.Text(envSummary(e)).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted)))
-						ui.Spacer()
-						ui.Show(inUse, func() {
-							ui.Text("使用中").Style(s.Of(s.FontSize(11), s.TextColor(colAccent)))
-						})
-						ui.Button("使用").Disabled(inUse).OnClick(func() {
-							_, _, envSvc, _, _, _, _, _, _ := st.Services()
-							if err := envSvc.Use(e.Name); err != nil {
-								st.Toast.Set("换不了环境：" + err.Error())
-								return
-							}
-							st.Refresh()
-							st.Toast.Set("已切到环境「" + e.Name + "」")
-						})
-						ui.Button("删除").OnClick(func() {
-							_, _, envSvc, _, _, _, _, _, _ := st.Services()
-							if err := envSvc.Delete(e.Name); err != nil {
-								st.Toast.Set("删不了：" + err.Error())
-								return
-							}
-							st.Refresh()
-						})
-					})
-				})
-			})
-		})
-	})
-}
-
-// envSummary is a short showing of the variables of an environment.
-func envSummary(e model.Environment) string {
-	keys := make([]string, 0, len(e.Variables))
-	for k := range e.Variables {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return strings.Join(keys, "，")
 }
 
 // firstLine is the first line of some text, for a short showing.

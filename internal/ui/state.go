@@ -41,6 +41,11 @@ type State struct {
 	Env          *ui.Signal[string]
 	Environments *ui.Signal[[]model.Environment]
 
+	// EnvEdit is the environment whose variables are being edited,
+	// and EnvRows are those variables, with a line for each of them.
+	EnvEdit *ui.Signal[string]
+	EnvRows *ui.Signal[[]envrow]
+
 	// Expanded is what of the tree is open: the paths of the folders
 	// that show what is in them.
 	Expanded *ui.Set[string]
@@ -179,6 +184,8 @@ func NewState(a *app.App) *State {
 	s.Expanded = ui.NewSet[string]()
 	s.Env = ui.NewSignal("")
 	s.Environments = ui.NewSignalFunc([]model.Environment(nil), nil)
+	s.EnvEdit = ui.NewSignal("")
+	s.EnvRows = ui.NewSignalFunc([]envrow(nil), nil)
 	s.Request = ui.NewSignalFunc(model.Request{
 		Method: "GET",
 		Body:   model.Body{Type: model.BodyNone},
@@ -468,6 +475,12 @@ func (s *State) SetAssertions(rows []arow) {
 	s.Dirty.Set(true)
 }
 
+// EnvCellSignal returns the signal of one field of one variable of the
+// environment being edited.
+func (s *State) EnvCellSignal(id int, field string) *ui.Signal[string] {
+	return s.cellSignal("envrow:" + itoa(id) + ":" + field)
+}
+
 // syncCells puts the text of the lines into the signals of their fields,
 // so a request that was loaded shows what it holds.
 func (s *State) syncCells(rows []row) {
@@ -475,6 +488,15 @@ func (s *State) syncCells(rows []row) {
 		s.CellSignal(r.ID, "key").Set(r.Key)
 		s.CellSignal(r.ID, "value").Set(r.Value)
 		s.EnabledSignal(r.ID).Set(r.Enabled)
+	}
+}
+
+// syncEnvCells puts the variables of an environment into the signals of
+// their fields, so an environment that was loaded shows what it holds.
+func (s *State) syncEnvCells(rows []envrow) {
+	for _, r := range rows {
+		s.EnvCellSignal(r.ID, "key").Set(r.Key)
+		s.EnvCellSignal(r.ID, "value").Set(r.Value)
 	}
 }
 
@@ -519,6 +541,11 @@ func (s *State) Refresh() {
 	s.Environments.Set(envs.List())
 	s.History.Set(hist.List())
 	s.Env.Set(envs.Current())
+	// The variables shown are those of the environment being edited;
+	// when none is chosen yet, it is the one in use.
+	if s.EnvEdit.Peek() == "" {
+		s.EditEnvVars(envs.Current())
+	}
 	// The tree holds every collection: they are its roots.
 	if tree, err := w.TreeAll(); err == nil {
 		s.Tree.Set(tree)

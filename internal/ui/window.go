@@ -201,15 +201,13 @@ func toolbar(st *State) {
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
 		// The environment belongs to the whole workspace, not to a
-		// collection, so it sits here and not in the sidebar. The button
-		// says which environment is in use, and opens the place where
-		// the environments are listed.
-		ui.Button(func() string {
-			if name := st.Env.Get(); name != "" {
-				return "环境 · " + name
-			}
-			return "环境"
-		}).OnClick(func() { st.Panel.Set("env") })
+		// collection, so it sits here and not in the sidebar. The
+		// drop-down says which environment is in use, and the user
+		// picks another one there; the button opens the place where
+		// the environments and their variables are kept.
+		ui.SelectNamed(st.Env, func() []string { return envOptions(st) }, envName).
+			Style(s.Of(s.Width(200))).OnChange(func() { st.UseEnv(st.Env.Peek()) })
+		ui.Button("环境变量").OnClick(func() { st.Panel.Set("env") })
 		ui.Button(func() string {
 			if st.Running.Get() {
 				return "跑集合中…"
