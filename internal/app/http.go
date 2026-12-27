@@ -27,6 +27,13 @@ func (h HTTP) Send(ctx context.Context, req model.Request) (model.SendResult, er
 	scope := h.App.scope(h.App.currentEnv())
 	result, err := httpclient.Send(ctx, req, scope, opts)
 	if err != nil {
+		// A variable that is not defined is told apart from the
+		// other mistakes: the user has to know which one, and
+		// where it would come from.
+		var undef *httpclient.ErrUndefined
+		if errors.As(err, &undef) {
+			return model.SendResult{Response: result.Response}, errors.New(h.App.undefinedMessage(undef.Names))
+		}
 		return model.SendResult{Response: result.Response}, errors.New("请求发不出去：" + err.Error())
 	}
 	return model.SendResult{

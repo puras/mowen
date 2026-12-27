@@ -2,6 +2,7 @@ package httpclient
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -55,6 +56,21 @@ func TestSendResolvesVariablesAndHeaders(t *testing.T) {
 	}
 	if len(result.Missing) != 1 || result.Missing[0] != "missing" {
 		t.Fatalf("unexpected missing variables: %v", result.Missing)
+	}
+}
+
+// TestSendSaysWhichVariableIsNotDefined checks that an address whose
+// variable is not defined says which one, instead of a mistake about
+// the scheme of the address.
+func TestSendSaysWhichVariableIsNotDefined(t *testing.T) {
+	req := model.Request{Method: "GET", URL: "{{url_prefix}}/identity/users"}
+	_, err := Send(context.Background(), req, scope(), DefaultOptions())
+	var undef *ErrUndefined
+	if !errors.As(err, &undef) {
+		t.Fatalf("没有说变量没有定义：%v", err)
+	}
+	if len(undef.Names) != 1 || undef.Names[0] != "url_prefix" {
+		t.Fatalf("说的变量不对：%v", undef.Names)
 	}
 }
 

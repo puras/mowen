@@ -718,6 +718,9 @@ func (s *State) LoadRequest(collection, path string) {
 		s.AEnabledSignal(a.ID).Set(a.Enabled)
 	}
 	s.Dirty.Set(false)
+	// The request that is open may use variables that nothing
+	// defines: they are told right away.
+	s.RefreshMissing()
 }
 
 // toRows turns the key and value rows of a request into the rows of the
@@ -746,6 +749,14 @@ func (s *State) toARows(items []model.Assertion) []arow {
 func (s *State) Collect() model.Request {
 	s.syncRequest()
 	return s.Request.Peek()
+}
+
+// RefreshMissing tells which variables the request being edited uses
+// and that nothing defines, so the user is told before sending, and
+// not after the request has failed.
+func (s *State) RefreshMissing() {
+	_, _, _, http, _, _, _, _ := s.Services()
+	s.Missing.Set(http.Missing(s.Collect()))
 }
 
 // Save writes the request being edited to the workspace. It goes to

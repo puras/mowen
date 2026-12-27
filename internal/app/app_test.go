@@ -224,6 +224,90 @@ func TestEnvironmentSwitchChangesTheVariables(t *testing.T) {
 	}
 }
 
+// TestTheEnvironmentInUseIsRemembered checks that the environment in
+// use is kept in the workspace: the app comes back with it, and the
+// requests keep the same variables.
+func TestTheEnvironmentInUseIsRemembered(t *testing.T) {
+	root := t.TempDir()
+	a := New()
+	w := Workspace{App: a}
+	if err := w.Create(root, false); err != nil {
+		t.Fatalf("建工作区失败：%v", err)
+	}
+	envs := Environments{App: a}
+	if err := envs.Save(model.Environment{Name: "MoTi", Variables: map[string]string{"url_prefix": "http://127.0.0.1"}}); err != nil {
+		t.Fatalf("保存环境失败：%v", err)
+	}
+	if err := envs.Use("MoTi"); err != nil {
+		t.Fatalf("切换环境失败：%v", err)
+	}
+	// The workspace keeps the environment in use.
+	if got := a.store.LoadConfig().Env; got != "MoTi" {
+		t.Fatalf("工作区没有记住环境：%q", got)
+	}
+	// The app comes back on the same workspace with it in use.
+	b := New()
+	if err := (Workspace{App: b}).Open(root); err != nil {
+		t.Fatalf("打开工作区失败：%v", err)
+	}
+	if got := (Environments{App: b}).Current(); got != "MoTi" {
+		t.Fatalf("重开之后环境没了：%q", got)
+	}
+	if got := b.Scope().Environment["url_prefix"]; got != "http://127.0.0.1" {
+		t.Fatalf("重开之后变量没了：%q", got)
+	}
+}
+
+// TestSendingSaysWhichVariableIsNotDefined checks that a request whose
+// variables are not defined says which one, and where it would come
+// from, instead of a mistake about the scheme of the address.
+func TestSendingSaysWhichVariableIsNotDefined(t *testing.T) {
+	a := newApp(t)
+	envs := Environments{App: a}
+	if err := envs.Save(model.Environment{Name: "MoTi", Variables: map[string]string{"host": "example.com"}}); err != nil {
+		t.Fatalf("保存环境失败：%v", err)
+	}
+	if err := envs.Use("MoTi"); err != nil {
+		t.Fatalf("切换环境失败：%v", err)
+	}
+	_, err := (HTTP{App: a}).Send(context.Background(), model.Request{
+		Method: "GET",
+		URL:    "{{url_prefix}}/identity/users",
+	})
+	if err == nil {
+		t.Fatal("变量没有定义，该报错")
+	}
+	if !strings.Contains(err.Error(), "url_prefix") {
+		t.Fatalf("报错没有说是哪个变量：%v", err)
+	}
+	if !strings.Contains(err.Error(), "MoTi") {
+		t.Fatalf("报错没有说环境是哪个：%v", err)
+	}
+}
+
+// TestDeletingTheEnvironmentInUseLeavesNoneInUse checks that the
+// environment in use, gone, is not in use anymore, and that the
+// workspace does not keep it either.
+func TestDeletingTheEnvironmentInUseLeavesNoneInUse(t *testing.T) {
+	a := newApp(t)
+	envs := Environments{App: a}
+	if err := envs.Save(model.Environment{Name: "MoTi", Variables: map[string]string{"host": "example.com"}}); err != nil {
+		t.Fatalf("保存环境失败：%v", err)
+	}
+	if err := envs.Use("MoTi"); err != nil {
+		t.Fatalf("切换环境失败：%v", err)
+	}
+	if err := envs.Delete("MoTi"); err != nil {
+		t.Fatalf("删环境失败：%v", err)
+	}
+	if got := envs.Current(); got != "" {
+		t.Fatalf("删掉了还在用：%q", got)
+	}
+	if got := a.store.LoadConfig().Env; got != "" {
+		t.Fatalf("工作区还记着删掉的环境：%q", got)
+	}
+}
+
 func TestSecretsStayOutOfTheEnvironmentFile(t *testing.T) {
 	a := newApp(t)
 	envs := Environments{App: a}

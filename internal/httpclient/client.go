@@ -45,6 +45,18 @@ type Result struct {
 	Missing  []string
 }
 
+// ErrUndefined says that the request uses variables that nothing
+// defines: the address cannot be built without them.
+type ErrUndefined struct {
+	// Names are the variables that are not defined.
+	Names []string
+}
+
+// Error says which variables are not defined.
+func (e *ErrUndefined) Error() string {
+	return "变量 " + strings.Join(e.Names, "、") + " 没有定义"
+}
+
 const maxBody = 20 << 20
 
 // Send runs the request and returns its response.
@@ -82,6 +94,15 @@ func Send(ctx context.Context, req model.Request, scope vars.Scope, opts Options
 	u, err := url.Parse(target)
 	if err != nil {
 		return Result{}, fmt.Errorf("URL 不合法：%w", err)
+	}
+	if u.Scheme == "" {
+		// The address has no scheme: it is not whole because a
+		// variable in it is not defined. Say which one, instead of
+		// a mistake about the scheme.
+		if names := vars.Names(target); len(names) > 0 {
+			return Result{Missing: missing}, &ErrUndefined{Names: names}
+		}
+		return Result{Missing: missing}, errors.New("URL 不完整：前面要有 http:// 或 https://")
 	}
 	query := u.Query()
 	for _, p := range req.Params {

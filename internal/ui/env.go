@@ -183,16 +183,34 @@ func envSummary(e model.Environment) string {
 	return strings.Join(keys, "，")
 }
 
+// missingText says which variables the request uses and that nothing
+// defines, and where they would come from.
+func missingText(st *State) string {
+	names := st.Missing.Get()
+	if len(names) == 0 {
+		return ""
+	}
+	where := "现在没有用环境"
+	if env := st.Env.Get(); env != "" {
+		where = "环境「" + env + "」里没有"
+	}
+	return "变量 " + strings.Join(names, "、") + " 没有定义（" + where + "）"
+}
+
 // UseEnv puts an environment in use: the requests take their variables
 // from it.
 func (s *State) UseEnv(name string) {
 	_, _, envSvc, _, _, _, _, _ := s.Services()
-	if err := envSvc.Use(name); err != nil {
-		s.Toast.Set("换不了环境：" + err.Error())
-		return
-	}
+	err := envSvc.Use(name)
+	// The environment is in use, even when the workspace could not
+	// keep it: the window says which one it is.
 	s.Env.Set(name)
 	s.Refresh()
+	s.RefreshMissing()
+	if err != nil {
+		s.Toast.Set("环境换了，但工作区没记住：" + err.Error())
+		return
+	}
 	if name == "" {
 		s.Toast.Set("不再用环境")
 		return
@@ -288,6 +306,9 @@ func (s *State) SetEnvVars(rows []envrow) {
 		s.Toast.Set("存不了：" + err.Error())
 		return
 	}
+	// The variables of the environment in use changed: the request
+	// being edited may use them.
+	s.RefreshMissing()
 	// The list of the environments shows the names of the variables,
 	// so it is read again when those change: a list that is rebuilt
 	// while the user is typing takes the focus away.

@@ -122,12 +122,15 @@ type Environment struct {
 
 // Config is the workspace wide configuration.
 type Config struct {
-	AI      AICfg             `json:"ai"`
-	Theme   string            `json:"theme,omitempty"`
-	Redact  bool              `json:"redact"`
-	Proxy   string            `json:"proxy,omitempty"`
-	Timeout int               `json:"timeout,omitempty"`
-	Extra   map[string]string `json:"extra,omitempty"`
+	AI      AICfg  `json:"ai"`
+	Theme   string `json:"theme,omitempty"`
+	Redact  bool   `json:"redact"`
+	Proxy   string `json:"proxy,omitempty"`
+	Timeout int    `json:"timeout,omitempty"`
+	// Env is the environment in use: the app comes back with it, so
+	// the variables of the requests are the same ones as before.
+	Env   string            `json:"env,omitempty"`
+	Extra map[string]string `json:"extra,omitempty"`
 }
 
 // AICfg configures the AI provider.

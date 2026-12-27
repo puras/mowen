@@ -22,7 +22,7 @@ func requestBuilder(st *State) {
 				Style(s.Of(s.Width(150))).OnChange(func() { st.Dirty.Set(true) })
 			ui.TextInput(st.DraftURL).Style(styInput).Placeholder("https://api.example.com/path").
 				Label("请求地址").
-				OnChange(func() { st.Dirty.Set(true) })
+				OnChange(func() { st.Dirty.Set(true); st.RefreshMissing() })
 			// Save and send sit right by the address, where the
 			// request is written, not up in the corner.
 			ui.Button("保存").OnClick(func() { st.Save() })
@@ -33,6 +33,13 @@ func requestBuilder(st *State) {
 				return "发送"
 			}).Disabled(func() bool { return st.Sending.Get() }).
 				OnClick(func() { st.Send(context.Background()) })
+		})
+		// The variables the request uses and that nothing defines
+		// are told before the request is sent: the user does not
+		// have to wait for the request to fail to know.
+		ui.Show(func() bool { return len(st.Missing.Get()) > 0 }, func() {
+			ui.Text(func() string { return missingText(st) }).
+				Style(s.Of(s.FontSize(12), s.TextColor(colDanger)))
 		})
 		// The tables can grow past the room, so they scroll.
 		ui.ScrollView().Style(styScroll).Children(func() {
@@ -93,6 +100,7 @@ func keyValueRow(st *State, r row, rows *ui.Signal[[]row], put func([]row)) {
 	// written back when it changes.
 	edit := func(set func(*row)) {
 		put(changeRow(rows.Peek(), r.ID, set))
+		st.RefreshMissing()
 	}
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
 		ui.Checkbox(st.EnabledSignal(r.ID), "").OnChange(func() {
@@ -141,7 +149,7 @@ func bodyEditor(st *State) {
 			ui.Select(kind, types).Style(s.Of(s.Width(180))).OnChange(func() { st.Dirty.Set(true) })
 		})
 		ui.TextArea(st.DraftBody).Style(s.Of(s.Width(s.Fill), s.Height(180), s.Font("monospace"), s.FontSize(12))).
-			Placeholder("请求体").OnChange(func() { st.Dirty.Set(true) })
+			Placeholder("请求体").OnChange(func() { st.Dirty.Set(true); st.RefreshMissing() })
 	})
 }
 

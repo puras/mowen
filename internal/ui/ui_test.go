@@ -1247,6 +1247,62 @@ func TestTheSidebarTextStaysOnOneLine(t *testing.T) {
 	}
 }
 
+// TestTheUndefinedVariablesAreToldBeforeSending checks that the
+// variables the request uses and that nothing defines are told in the
+// builder, before the request is sent.
+func TestTheUndefinedVariablesAreToldBeforeSending(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.DraftURL.Set("{{url_prefix}}/identity/users")
+	st.RefreshMissing()
+	tt.Frame()
+
+	if !tt.HasText("没有定义") {
+		t.Errorf("窗口没有说哪个变量没有定义：%q", tt.Texts())
+	}
+	// The variable is the one the request uses.
+	if names := st.Missing.Peek(); len(names) != 1 || names[0] != "url_prefix" {
+		t.Errorf("说的变量不对：%v", names)
+	}
+}
+
+// TestThePickedRowFillsTheSidebar checks that the row picked in the
+// tree is picked along the whole width of the sidebar: the gray of the
+// picked row reaches the edge of the sidebar, so the row does not look
+// cut off after its name.
+func TestThePickedRowFillsTheSidebar(t *testing.T) {
+	st := newTestState(t)
+	w, _, _, _, _, _, _, _ := st.Services()
+	if err := w.CreateCollection("c"); err != nil {
+		t.Fatalf("建不了集合：%v", err)
+	}
+	st.Refresh()
+	st.SidebarWidth.Set(240)
+	st.Selected.Set("c")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	r, ok := tt.Find("集合 c")
+	if !ok {
+		t.Fatalf("树里没有那个集合：%q", tt.Texts())
+	}
+	img := tt.Image()
+	y := int(r.Y + r.H/2)
+	last := -1
+	for x := 0; x < 240; x++ {
+		i := img.PixOffset(x, y)
+		if img.Pix[i] == 0x4A && img.Pix[i+1] == 0x53 && img.Pix[i+2] == 0x61 {
+			last = x
+		}
+	}
+	// The sidebar is 240 wide, and its border takes two of them: the
+	// picked row has to reach the last point inside it.
+	if last < 230 {
+		t.Fatalf("选中的那一行只到 %d，没有到侧栏的边上", last)
+	}
+}
+
 // sameSideways says whether the left part of the window looks the same
 // in the two pictures: if it does, nothing moved sideways.
 func sameSideways(a, b *image.RGBA) bool {

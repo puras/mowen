@@ -48,7 +48,11 @@ func (w Workspace) Root() string { return w.App.store.Root() }
 // a workspace is what the user makes in it. The sample is only written
 // when the user asks for it, on a workspace being made.
 func (w Workspace) Open(path string) error {
-	return w.App.store.Open(path)
+	if err := w.App.store.Open(path); err != nil {
+		return err
+	}
+	w.App.loadEnv()
+	return nil
 }
 
 // Create makes a new workspace at the path, empty: nothing is put in it
@@ -82,6 +86,7 @@ func (w Workspace) open(path string, sample bool) error {
 	if err := w.App.store.Open(path); err != nil {
 		return err
 	}
+	w.App.loadEnv()
 	if !sample {
 		return nil
 	}
@@ -341,7 +346,16 @@ func (e Environments) Save(env model.Environment) error {
 }
 
 // Delete removes an environment.
-func (e Environments) Delete(name string) error { return e.App.store.DeleteEnvironment(name) }
+func (e Environments) Delete(name string) error {
+	if err := e.App.store.DeleteEnvironment(name); err != nil {
+		return err
+	}
+	// The environment that was in use is gone: none is in use now.
+	if e.Current() == name {
+		_ = e.Use("")
+	}
+	return nil
+}
 
 // Rename gives an environment another name: its file is written under the
 // new name, with its variables and its secrets, and the old one is gone.
@@ -383,7 +397,14 @@ func (e Environments) Use(name string) error {
 	e.App.mu.Lock()
 	e.App.env = name
 	e.App.mu.Unlock()
-	return nil
+	// The environment in use is kept in the workspace: the app comes
+	// back with the same variables in use.
+	if e.App.store.Root() == "" {
+		return nil
+	}
+	cfg := e.App.store.LoadConfig()
+	cfg.Env = name
+	return e.App.store.SaveConfig(cfg)
 }
 
 // SetSecret stores a secret of an environment. The value never goes into the
@@ -457,6 +478,35 @@ func (a *App) currentEnv() string {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.env
+}
+
+// loadEnv takes the environment the last session had in use: the
+// workspace keeps it, so the requests keep the same variables.
+func (a *App) loadEnv() {
+	if a.store.Root() == "" {
+		return
+	}
+	name := a.store.LoadConfig().Env
+	if name == "" {
+		return
+	}
+	// An environment that is gone is not put in use.
+	if _, err := a.store.LoadEnvironment(name); err != nil {
+		return
+	}
+	a.mu.Lock()
+	a.env = name
+	a.mu.Unlock()
+}
+
+// undefinedMessage says which variables are not defined, and where
+// they would come from: the environment in use, or nowhere at all.
+func (a *App) undefinedMessage(names []string) string {
+	where := "现在没有用环境"
+	if env := a.currentEnv(); env != "" {
+		where = "环境「" + env + "」里没有"
+	}
+	return "变量 " + strings.Join(names, "、") + " 没有定义（" + where + "）"
 }
 
 // SetRuntimeVariable sets a variable for the running requests.

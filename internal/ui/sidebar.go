@@ -278,10 +278,12 @@ func collectionTree(st *State) {
 				st.Expanded.Toggle(nodeKey(n.Collection, n.Path))
 			}
 		})
-	// The tree is as wide as the names in it need: a narrow sidebar
-	// scrolls sideways instead of cutting the end of a name off.
+	// The tree is as wide as the sidebar, or as wide as the names in it
+	// need, whichever is more: a picked row is then picked along the
+	// whole width, and a long name scrolls sideways instead of being
+	// cut off. The sidebar's border takes two points off its width.
 	treeView.Style(s.Of(s.Width(s.Fill), s.MinWidth(func() float32 {
-		return treeNeededWidth(tree.Get(), 0)
+		return max(treeNeededWidth(tree.Get(), 0), st.SidebarWidth.Get()-2)
 	})))
 	// The row that is picked shows in a gray, not in the green of the
 	// accent: the accent says what works, not what is chosen.
