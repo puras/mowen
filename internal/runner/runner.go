@@ -88,6 +88,12 @@ func (r *Runner) Run(ctx context.Context, collection, folder string, scope vars.
 			result.Name = e.Name
 		}
 		res, err := httpclient.Send(ctx, req, scope, opts)
+		if err != nil && res.Response.Error == "" {
+			// The request was not sent at all: say why, or the
+			// result would look like a request that came back
+			// with nothing.
+			res.Response.Error = err.Error()
+		}
 		result.Status = res.Response.Status
 		result.DurationMS = res.Response.DurationMS
 		result.Error = res.Response.Error
