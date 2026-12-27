@@ -679,40 +679,6 @@ func (s *Store) SaveSecrets(name string, secrets map[string]string) error {
 	return os.WriteFile(s.path("environments", name+".secrets.json"), append(data, '\n'), 0o600)
 }
 
-// -------------------------------------------------------------- history
-
-// History reads the request history, newest first.
-func (s *Store) History() []model.HistoryItem {
-	data, err := os.ReadFile(s.path(".mowen", "history.json"))
-	if err != nil {
-		return nil
-	}
-	var items []model.HistoryItem
-	if err := json.Unmarshal(data, &items); err != nil {
-		return nil
-	}
-	return items
-}
-
-// AppendHistory adds one entry to the history, keeping the last 200.
-func (s *Store) AppendHistory(item model.HistoryItem) {
-	items := s.History()
-	items = append([]model.HistoryItem{item}, items...)
-	if len(items) > 200 {
-		items = items[:200]
-	}
-	data, err := json.MarshalIndent(items, "", "  ")
-	if err != nil {
-		return
-	}
-	_ = os.WriteFile(s.path(".mowen", "history.json"), append(data, '\n'), 0o644)
-}
-
-// ClearHistory empties the history.
-func (s *Store) ClearHistory() error {
-	return os.Remove(s.path(".mowen", "history.json"))
-}
-
 // ----------------------------------------------------------------- docs
 
 // DocsDir is the directory AI documentation is written to.

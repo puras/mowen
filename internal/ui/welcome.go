@@ -15,7 +15,7 @@ import (
 func welcomePane(st *State) {
 	// The path the workspace will have, as the user types it.
 	where := func() string {
-		w, _, _, _, _, _, _, _, _ := st.Services()
+		w, _, _, _, _, _, _, _ := st.Services()
 		path, err := w.HomePath(st.WelcomeName.Get())
 		if err != nil {
 			return "还没说工作区在哪"

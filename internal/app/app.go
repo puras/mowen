@@ -1,6 +1,5 @@
 // Package app holds the services the frontend calls: the workspace, the
-// requests, the environments, the HTTP client, the runner, the history and
-// the AI.
+// requests, the environments, the HTTP client, the runner and the AI.
 package app
 
 import (

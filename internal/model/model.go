@@ -166,18 +166,6 @@ type SendResult struct {
 	Missing    []string          `json:"missing,omitempty"`
 }
 
-// HistoryItem is one entry of the request history.
-type HistoryItem struct {
-	Time    string  `json:"time"`
-	Method  string  `json:"method"`
-	URL     string  `json:"url"`
-	Name    string  `json:"name,omitempty"`
-	Status  int     `json:"status"`
-	OK      bool    `json:"ok"`
-	DurMS   int64   `json:"durationMs"`
-	Request Request `json:"request"`
-}
-
 // AssertionResult is the outcome of one assertion.
 type AssertionResult struct {
 	Name     string `json:"name"`

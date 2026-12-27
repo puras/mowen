@@ -28,9 +28,8 @@ func View(st *State) func() {
 		st.setContext(c)
 		c.SetTheme(theme())
 
-		ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyR, func() {
-			st.RunCollection(context.Background())
-		})
+		// Running the whole collection is not ready yet, so there is
+		// no button and no shortcut for it.
 		ui.Shortcut(ui.Cmd, ui.KeyS, func() { st.Save() })
 		ui.Shortcut(ui.Cmd, ui.KeyN, func() { st.AskNew(st.Collection.Peek(), "", "request") })
 		ui.Shortcut(ui.Cmd, ui.KeyComma, func() { st.Panel.Set("settings") })
@@ -89,9 +88,6 @@ func View(st *State) func() {
 							})
 							ui.Show(func() bool { return st.Panel.Get() == "import" }, func() {
 								importPane(st)
-							})
-							ui.Show(func() bool { return st.Panel.Get() == "history" }, func() {
-								historyPane(st)
 							})
 							ui.Show(func() bool { return st.Panel.Get() == "env" }, func() {
 								envPane(st)
@@ -207,17 +203,12 @@ func toolbar(st *State) {
 		// the environments and their variables are kept.
 		ui.SelectNamed(st.Env, func() []string { return envOptions(st) }, envName).
 			Style(s.Of(s.Width(200))).OnChange(func() { st.UseEnv(st.Env.Peek()) })
-		ui.Button("环境变量").OnClick(func() { st.Panel.Set("env") })
-		ui.Button(func() string {
-			if st.Running.Get() {
-				return "跑集合中…"
-			}
-			return "跑集合"
-		}).Disabled(func() bool { return st.Running.Get() }).
-			OnClick(func() { st.RunCollection(context.Background()) })
+		ui.Button("环境").OnClick(func() { st.Panel.Set("env") })
+		// Running the whole collection is not ready yet, so the button
+		// stays greyed out and does nothing.
+		ui.Button("跑集合").Disabled(true)
 		ui.Button("AI").OnClick(func() { st.Panel.Set("ai") })
 		ui.Button("导入导出").OnClick(func() { st.Panel.Set("import") })
-		ui.Button("历史").OnClick(func() { st.Panel.Set("history") })
 		ui.Button("设置").OnClick(func() { st.Panel.Set("settings") })
 	})
 }

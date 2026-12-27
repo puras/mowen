@@ -12,7 +12,7 @@ import (
 // RunAI asks the model for one of its tasks and shows the answer as it
 // comes.
 func (s *State) RunAI(ctx context.Context, task string) {
-	_, _, _, _, _, _, aiSvc, _, _ := s.Services()
+	_, _, _, _, _, aiSvc, _, _ := s.Services()
 	req := s.Collect()
 	resp := s.Response.Peek()
 	s.AIOutput.Set("")
@@ -34,7 +34,7 @@ func (s *State) RunAI(ctx context.Context, task string) {
 // UseAIAssertions asks the model for assertions and puts them into the
 // builder.
 func (s *State) UseAIAssertions(ctx context.Context) {
-	_, _, _, _, _, _, aiSvc, _, _ := s.Services()
+	_, _, _, _, _, aiSvc, _, _ := s.Services()
 	req := s.Collect()
 	resp := s.Response.Peek()
 	go func() {
@@ -60,7 +60,7 @@ func (s *State) UseAIAssertions(ctx context.Context) {
 
 // WriteAIDoc writes what the model said into the docs of the workspace.
 func (s *State) WriteAIDoc() {
-	_, _, _, _, _, _, _, ie, _ := s.Services()
+	_, _, _, _, _, _, ie, _ := s.Services()
 	out := s.AIOutput.Peek()
 	if strings.TrimSpace(out) == "" {
 		s.Toast.Set("AI 还没有输出")
@@ -80,7 +80,7 @@ func (s *State) WriteAIDoc() {
 
 // ImportText brings requests in from text the user pasted.
 func (s *State) ImportText(ctx context.Context, kind, text string) {
-	_, _, _, _, _, _, _, ie, _ := s.Services()
+	_, _, _, _, _, _, ie, _ := s.Services()
 	col := s.Collection.Peek()
 	if col == "" {
 		s.Toast.Set("先选一个集合")
@@ -120,7 +120,7 @@ func (s *State) ImportText(ctx context.Context, kind, text string) {
 
 // ImportFromFile brings requests in from a file the user chose.
 func (s *State) ImportFromFile(ctx context.Context, kind string) {
-	_, _, _, _, _, _, _, _, desktop := s.Services()
+	_, _, _, _, _, _, _, desktop := s.Services()
 	file, err := desktop.OpenFile(ctx)
 	if err != nil {
 		s.Toast.Set("打不开文件：" + err.Error())
@@ -131,7 +131,7 @@ func (s *State) ImportFromFile(ctx context.Context, kind string) {
 
 // applyImported puts one imported request into the builder.
 func (s *State) applyImported(collection string, req model.Request) {
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	name := req.URL
 	if name == "" {
 		name = "导入的请求"
@@ -161,7 +161,7 @@ func (s *State) applyImported(collection string, req model.Request) {
 
 // ExportCollection writes the collection in use to a file.
 func (s *State) ExportCollection() {
-	_, _, _, _, _, _, _, ie, _ := s.Services()
+	_, _, _, _, _, _, ie, _ := s.Services()
 	col := s.Collection.Peek()
 	text, err := ie.ExportCollection(col)
 	if err != nil {
@@ -173,7 +173,7 @@ func (s *State) ExportCollection() {
 
 // ExportOpenAPI writes the collection in use as an OpenAPI document.
 func (s *State) ExportOpenAPI() {
-	_, _, _, _, _, _, _, ie, _ := s.Services()
+	_, _, _, _, _, _, ie, _ := s.Services()
 	col := s.Collection.Peek()
 	text, err := ie.ExportOpenAPI(col)
 	if err != nil {
@@ -185,7 +185,7 @@ func (s *State) ExportOpenAPI() {
 
 // ExportMarkdown writes the collection in use as a document.
 func (s *State) ExportMarkdown() {
-	_, _, _, _, _, _, _, ie, _ := s.Services()
+	_, _, _, _, _, _, ie, _ := s.Services()
 	col := s.Collection.Peek()
 	text, err := ie.ExportMarkdown(col)
 	if err != nil {
@@ -197,7 +197,7 @@ func (s *State) ExportMarkdown() {
 
 // saveText writes some text to a file the user chooses.
 func (s *State) saveText(name, text string) {
-	_, _, _, _, _, _, _, _, desktop := s.Services()
+	_, _, _, _, _, _, _, desktop := s.Services()
 	path, err := desktop.SaveFile(context.Background(), name, text)
 	if err != nil {
 		s.Toast.Set("存不了：" + err.Error())
@@ -214,7 +214,7 @@ func (s *State) NewRequest(name, folder string) {
 // NewRequestIn makes a request in a given collection and opens it. The
 // collection in use becomes that one, so the tree shows the new request.
 func (s *State) NewRequestIn(collection, folder, name string) {
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	if collection == "" {
 		s.Toast.Set("先选一个集合")
 		return
@@ -304,7 +304,7 @@ func (s *State) MakeRename() {
 		s.Toast.Set("先给它起个名字")
 		return
 	}
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	// A request is a file, so its new name keeps the .json at the end.
 	newName := name
 	if strings.HasSuffix(target.Path, ".json") {
@@ -355,7 +355,7 @@ func (s *State) MakeRenameEnv() {
 			return
 		}
 	}
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	if err := envSvc.Rename(old, name); err != nil {
 		s.Toast.Set("改不了名字：" + err.Error())
 		return
@@ -373,7 +373,7 @@ func (s *State) MakeRenameEnv() {
 
 // CopyEntry puts a copy of a request or a folder beside it.
 func (s *State) CopyEntry(collection, path string) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	if _, err := w.CopyEntry(collection, path, ""); err != nil {
 		s.Toast.Set("复制不了：" + err.Error())
 		return
@@ -384,7 +384,7 @@ func (s *State) CopyEntry(collection, path string) {
 
 // DeleteEntry removes a request or a folder from the collection.
 func (s *State) DeleteEntry(collection, path string) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	if err := w.DeleteEntry(collection, path); err != nil {
 		s.Toast.Set("删不掉：" + err.Error())
 		return
@@ -400,7 +400,7 @@ func (s *State) DeleteEntry(collection, path string) {
 
 // DeleteCollection removes a collection and everything in it.
 func (s *State) DeleteCollection(name string) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	if err := w.DeleteCollection(name); err != nil {
 		s.Toast.Set("删不掉：" + err.Error())
 		return
@@ -431,7 +431,7 @@ func (s *State) Confirm() {
 
 // NewCollection makes a collection in the workspace.
 func (s *State) NewCollection(name string) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	if strings.TrimSpace(name) == "" {
 		s.Toast.Set("先给它起个名字")
 		return
@@ -455,7 +455,7 @@ func (s *State) NewFolder(name, parent string) {
 
 // NewFolderIn makes a folder in a given collection, under a parent folder.
 func (s *State) NewFolderIn(collection, parent, name string) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	if collection == "" {
 		s.Toast.Set("先选一个集合")
 		return
@@ -480,7 +480,7 @@ func (s *State) NewFolderIn(collection, parent, name string) {
 
 // NewEnvironment makes an environment in the workspace.
 func (s *State) NewEnvironment() {
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	// The name is one of its own, so a new environment never writes
 	// over the variables of another one.
 	name := "新环境"

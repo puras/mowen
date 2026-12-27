@@ -71,9 +71,6 @@ type State struct {
 	// all at once, and the request the user opens may be in another.
 	RequestCollection *ui.Signal[string]
 
-	// The history.
-	History *ui.Signal[[]model.HistoryItem]
-
 	// The runner.
 	Report  *ui.Signal[model.RunReport]
 	Results *ui.Signal[[]model.RunResult]
@@ -85,7 +82,7 @@ type State struct {
 	AIStreaming *ui.Signal[bool]
 
 	// The panels the user opens.
-	Panel   *ui.Signal[string] // "", "settings", "runner", "ai", "import", "history", "env", "new", "welcome"
+	Panel   *ui.Signal[string] // "", "settings", "runner", "ai", "import", "env", "new", "welcome"
 	Toast   *ui.Signal[string]
 	Palette *command.State
 
@@ -203,7 +200,6 @@ func NewState(a *app.App) *State {
 	s.Missing = ui.NewSignalFunc([]string(nil), nil)
 	s.Sending = ui.NewSignal(false)
 	s.Beautify = ui.NewSignal(true)
-	s.History = ui.NewSignalFunc([]model.HistoryItem(nil), nil)
 	s.Report = ui.NewSignalFunc(model.RunReport{}, nil)
 	s.Results = ui.NewSignalFunc([]model.RunResult(nil), nil)
 	s.Pending = ui.NewSignalFunc([]model.RunResult(nil), nil)
@@ -263,7 +259,7 @@ func (s *State) setDropHint(path string, at ui.Point, row ui.Element) {
 // SortByTime forgets the order the user gave to a folder, so that what
 // is in it shows by the time it was added again.
 func (s *State) SortByTime(collection, folder string) {
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	if err := reqs.SortByTime(collection, folder); err != nil {
 		s.Toast.Set("排不了：" + err.Error())
 		return
@@ -312,7 +308,7 @@ func (s *State) ReorderRequest(dragged dragReq, target model.TreeNode, at ui.Poi
 	if out == nil {
 		return
 	}
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	if err := reqs.Reorder(dragged.Collection, dir, out); err != nil {
 		s.Toast.Set("排不了：" + err.Error())
 		return
@@ -540,20 +536,19 @@ func (s *State) syncRequest() {
 
 // Services returns the services of the app, so a pane asks them for what
 // it shows.
-func (s *State) Services() (app.Workspace, app.Requests, app.Environments, app.HTTP, app.History, app.RunnerService, app.AI, app.ImportExport, app.Desktop) {
+func (s *State) Services() (app.Workspace, app.Requests, app.Environments, app.HTTP, app.RunnerService, app.AI, app.ImportExport, app.Desktop) {
 	a := s.App
 	return app.Workspace{App: a}, app.Requests{App: a}, app.Environments{App: a},
-		app.HTTP{App: a}, app.History{App: a}, app.RunnerService{App: a},
+		app.HTTP{App: a}, app.RunnerService{App: a},
 		app.AI{App: a}, app.ImportExport{App: a}, app.Desktop{App: a}
 }
 
 // Refresh reloads what the window shows from the workspace on disk.
 func (s *State) Refresh() {
-	w, _, envs, _, hist, _, _, _, _ := s.Services()
+	w, _, envs, _, _, _, _, _ := s.Services()
 	cols := w.Collections()
 	s.Collections.Set(cols)
 	s.Environments.Set(envs.List())
-	s.History.Set(hist.List())
 	s.Env.Set(envs.Current())
 	// The variables shown are those of the environment being edited;
 	// when none is chosen yet, it is the one in use.
@@ -589,7 +584,7 @@ func contains(list []string, name string) bool {
 // none, the app asks the user to make one instead of making a default
 // behind their back.
 func (s *State) OpenWorkspace() {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	path := w.LastWorkspace()
 	if path == "" {
 		// Nothing yet: the welcome panel asks the user what they want.
@@ -616,7 +611,7 @@ func (s *State) OpenWorkspace() {
 // ChooseWorkspaceFolder asks the user for a folder and puts its path in
 // the box of the welcome panel, so the workspace can be made there.
 func (s *State) ChooseWorkspaceFolder() {
-	_, _, _, _, _, _, _, _, desktop := s.Services()
+	_, _, _, _, _, _, _, desktop := s.Services()
 	path, err := desktop.PickFolder(context.Background(), "选一个文件夹做工作区")
 	if err != nil {
 		s.Toast.Set("选不了：" + err.Error())
@@ -631,7 +626,7 @@ func (s *State) ChooseWorkspaceFolder() {
 // CreateWorkspace makes a new workspace with the name the user gave it.
 // The workspace is empty, unless the user asked for the sample one.
 func (s *State) CreateWorkspace(sample bool) {
-	w, _, _, _, _, _, _, _, _ := s.Services()
+	w, _, _, _, _, _, _, _ := s.Services()
 	path, err := w.HomePath(s.WelcomeName.Peek())
 	if err != nil {
 		s.Toast.Set("不知道工作区放哪：" + err.Error())
@@ -652,7 +647,7 @@ func (s *State) CreateWorkspace(sample bool) {
 // OpenExistingWorkspace asks the user for a workspace folder and opens
 // it.
 func (s *State) OpenExistingWorkspace() {
-	w, _, _, _, _, _, _, _, desktop := s.Services()
+	w, _, _, _, _, _, _, desktop := s.Services()
 	path, err := desktop.ChooseWorkspace(context.Background())
 	if err != nil {
 		s.Toast.Set("打不开：" + err.Error())
@@ -696,7 +691,7 @@ func nodeKey(collection, path string) string {
 
 // LoadRequest opens a request of the tree in the builder.
 func (s *State) LoadRequest(collection, path string) {
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	req, err := reqs.Load(collection, path)
 	if err != nil {
 		s.Toast.Set("读不了请求：" + err.Error())
@@ -756,7 +751,7 @@ func (s *State) Collect() model.Request {
 // Save writes the request being edited to the workspace. It goes to
 // the collection the request is in, not to the collection in use.
 func (s *State) Save() {
-	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	_, reqs, _, _, _, _, _, _ := s.Services()
 	col := s.RequestCollection.Peek()
 	if col == "" {
 		col = s.Collection.Peek()
@@ -777,7 +772,7 @@ func (s *State) Save() {
 
 // Send runs the request being edited and shows what came back.
 func (s *State) Send(ctx context.Context) {
-	_, _, _, http, _, _, _, _, _ := s.Services()
+	_, _, _, http, _, _, _, _ := s.Services()
 	req := s.Collect()
 	s.Sending.Set(true)
 	go func() {
@@ -792,15 +787,13 @@ func (s *State) Send(ctx context.Context) {
 			s.Response.Set(result.Response)
 			s.Asserts.Set(result.Assertions)
 			s.Missing.Set(result.Missing)
-			_, _, _, _, hist, _, _, _, _ := s.Services()
-			s.History.Set(hist.List())
 		})
 	}()
 }
 
 // RunCollection sends every request of the collection in use.
 func (s *State) RunCollection(ctx context.Context) {
-	_, _, _, _, _, runner, _, _, _ := s.Services()
+	_, _, _, _, runner, _, _, _ := s.Services()
 	col := s.Collection.Peek()
 	if col == "" {
 		s.Toast.Set("先选一个集合")

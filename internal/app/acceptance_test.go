@@ -15,7 +15,7 @@ import (
 
 // TestAcceptanceM0WorkspaceIsPlainJSON walks the whole product the way the
 // page does: a fresh workspace, the seed, the tree, the environments, a
-// request sent over HTTP with its assertions, the history, the runner with
+// request sent over HTTP with its assertions, the runner with
 // its scripts and runtime variables, the import and export, and the AI
 // being off. Every step checks what the user would see.
 func TestAcceptanceM0WorkspaceIsPlainJSON(t *testing.T) {
@@ -78,11 +78,6 @@ func TestAcceptanceM1SendShowsTheResponseAndTheAssertions(t *testing.T) {
 		if !r.Passed {
 			t.Fatalf("断言没通过：%+v", r)
 		}
-	}
-	// The history keeps the request that was sent.
-	items := (History{App: a}).List()
-	if len(items) != 1 || items[0].Status != 201 || !items[0].OK {
-		t.Fatalf("历史记录不对：%+v", items)
 	}
 }
 

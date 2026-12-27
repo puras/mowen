@@ -324,26 +324,6 @@ func TestSendRunsTheRequestAndChecksItsAssertions(t *testing.T) {
 	}
 }
 
-func TestSendRemembersTheRequestInTheHistory(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	a := newApp(t)
-	req := model.Request{Name: "探活", Method: "GET", URL: srv.URL}
-	if _, err := (HTTP{App: a}).Send(context.Background(), req); err != nil {
-		t.Fatalf("发送失败：%v", err)
-	}
-	items := History{App: a}.List()
-	if len(items) != 1 {
-		t.Fatalf("历史里有 %d 条记录", len(items))
-	}
-	if items[0].Name != "探活" || !items[0].OK {
-		t.Fatalf("历史记录不对：%+v", items[0])
-	}
-}
-
 func TestSendReportsTheVariablesNothingDefines(t *testing.T) {
 	a := newApp(t)
 	req := model.Request{Method: "GET", URL: "https://api.example.com/{{host}}/users"}

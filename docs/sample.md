@@ -90,7 +90,6 @@ mowen/
 │   ├── demo.json              变量
 │   └── demo.secrets.json      密钥（已 gitignore）
 ├── docs/                      导出的文档
-└── .mowen/history.json        历史
 ```
 
 ## 导入与导出

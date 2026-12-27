@@ -186,7 +186,7 @@ func envSummary(e model.Environment) string {
 // UseEnv puts an environment in use: the requests take their variables
 // from it.
 func (s *State) UseEnv(name string) {
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	if err := envSvc.Use(name); err != nil {
 		s.Toast.Set("换不了环境：" + err.Error())
 		return
@@ -202,7 +202,7 @@ func (s *State) UseEnv(name string) {
 
 // DeleteEnv removes an environment.
 func (s *State) DeleteEnv(name string) {
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	if err := envSvc.Delete(name); err != nil {
 		s.Toast.Set("删不了：" + err.Error())
 		return
@@ -227,7 +227,7 @@ func (s *State) EditEnvVars(name string) {
 		s.EnvRows.Set(nil)
 		return
 	}
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		s.Toast.Set("读不了环境：" + err.Error())
@@ -265,7 +265,7 @@ func (s *State) SetEnvVars(rows []envrow) {
 	if name == "" {
 		return
 	}
-	_, _, envSvc, _, _, _, _, _, _ := s.Services()
+	_, _, envSvc, _, _, _, _, _ := s.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		s.Toast.Set("读不了环境：" + err.Error())

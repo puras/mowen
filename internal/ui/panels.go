@@ -12,7 +12,7 @@ import (
 // settingsPane is where the AI, the timeout, the proxy and the workspace
 // are set.
 func settingsPane(st *State) {
-	w, _, _, _, _, _, aiSvc, _, _ := st.Services()
+	w, _, _, _, _, aiSvc, _, _ := st.Services()
 	cfg := w.Config()
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
 		paneHeader(st, "设置")
@@ -137,7 +137,7 @@ func runnerPane(st *State) {
 			}).Style(s.Of(s.FontSize(13), s.TextColor(colText)))
 			ui.Spacer()
 			ui.Button("复制 Markdown").OnClick(func() {
-				_, _, _, _, _, runner, _, _, _ := st.Services()
+				_, _, _, _, runner, _, _, _ := st.Services()
 				md := runner.ReportMarkdown(report.Peek())
 				ui.Current().Clipboard().SetText(md)
 				st.Toast.Set("已复制")
@@ -172,39 +172,6 @@ func runnerPane(st *State) {
 						}).Style(s.Of(s.TextColor(passedColor(r.OK)), s.Width(16)))
 						ui.Text(r.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText)))
 						ui.Text(r.Error).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted)))
-					})
-				})
-			})
-		})
-	})
-}
-
-// historyPane shows the requests that were sent.
-func historyPane(st *State) {
-	history := st.History
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
-		paneHeader(st, "历史")
-		ui.Row().Style(styRow).Children(func() {
-			ui.Text(func() string { return itoa(len(history.Get())) + " 条记录" }).
-				Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
-			ui.Spacer()
-			ui.Button("清空").OnClick(func() {
-				_, _, _, _, hist, _, _, _, _ := st.Services()
-				if err := hist.Clear(); err != nil {
-					st.Toast.Set("清不了：" + err.Error())
-					return
-				}
-				history.Set(nil)
-			})
-		})
-		ui.ScrollView().Style(styScroll).Children(func() {
-			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
-				ui.For(history, func(h model.HistoryItem) string { return h.Time + h.Method + h.URL }, func(h model.HistoryItem) {
-					ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-						ui.Text(h.Method).Style(s.Of(s.FontSize(11), s.TextColor(methodColor(h.Method)), s.Width(50)))
-						ui.Text(h.URL).Style(s.Of(s.FontSize(12), s.TextColor(colText)))
-						ui.Spacer()
-						ui.Text(func() string { return itoa(h.Status) }).Style(s.Of(s.FontSize(11), s.TextColor(statusColor(h.Status))))
 					})
 				})
 			})

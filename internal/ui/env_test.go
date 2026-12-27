@@ -40,7 +40,7 @@ func TestAVariableIsKeptInTheEnvironment(t *testing.T) {
 	}
 	addEnvVar(t, st, "host", "example.com")
 
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		t.Fatalf("读不了环境：%v", err)
@@ -67,7 +67,7 @@ func TestTheRequestUsesTheVariableOfTheEnvironmentInUse(t *testing.T) {
 	addEnvVar(t, st, "host", "example.com")
 	st.UseEnv(name)
 
-	_, _, _, httpSvc, _, _, _, _, _ := st.Services()
+	_, _, _, httpSvc, _, _, _, _ := st.Services()
 	res, err := httpSvc.Send(context.Background(), model.Request{
 		Method: "GET",
 		URL:    srv.URL + "/ping?host={{host}}",
@@ -105,7 +105,7 @@ func TestAnotherEnvironmentIsUsedAfterItIsPicked(t *testing.T) {
 
 	// The first one is in use.
 	st.UseEnv(one)
-	_, _, _, httpSvc, _, _, _, _, _ := st.Services()
+	_, _, _, httpSvc, _, _, _, _ := st.Services()
 	req := model.Request{Method: "GET", URL: srv.URL + "/ping?host={{host}}"}
 	if _, err := httpSvc.Send(context.Background(), req); err != nil {
 		t.Fatalf("请求发不出去：%v", err)
@@ -182,7 +182,7 @@ func TestTheEnvironmentIsRenamed(t *testing.T) {
 		t.Fatalf("面板里还有旧名字：%q", tt.Texts())
 	}
 	// The variables went with it.
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	env, err := envSvc.Load("上线")
 	if err != nil {
 		t.Fatalf("读不了环境：%v", err)
@@ -214,7 +214,7 @@ func TestTheEnvironmentIsDeleted(t *testing.T) {
 	if tt.HasText(name) {
 		t.Fatalf("环境还在面板里：%q", tt.Texts())
 	}
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	if _, err := envSvc.Load(name); err == nil {
 		t.Fatalf("环境还在磁盘上：%v", name)
 	}
@@ -237,7 +237,7 @@ func TestAVariableIsDeleted(t *testing.T) {
 	rows := st.EnvRows.Peek()
 	st.SetEnvVars(dropEnvRow(rows, rows[0].ID))
 
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		t.Fatalf("读不了环境：%v", err)
@@ -271,7 +271,7 @@ func TestTypingInAVariableKeepsTheFocus(t *testing.T) {
 		t.Fatalf("输入的时候输入框丢了焦点：%q", tt.Texts())
 	}
 	// And what was typed is written down.
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		t.Fatalf("读不了环境：%v", err)
@@ -308,7 +308,7 @@ func TestTheVariablesOfTheEnvironmentAreWritten(t *testing.T) {
 		x.Value = "other.example.com"
 	}))
 
-	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	_, _, envSvc, _, _, _, _, _ := st.Services()
 	env, err := envSvc.Load(name)
 	if err != nil {
 		t.Fatalf("读不了环境：%v", err)

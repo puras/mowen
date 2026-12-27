@@ -185,7 +185,7 @@ func TestThePanelsOpen(t *testing.T) {
 	st := newTestState(t)
 	tt := ui.NewTester(View(st), 1320, 840)
 
-	for _, panel := range []string{"settings", "runner", "ai", "import", "history", "env", "new"} {
+	for _, panel := range []string{"settings", "runner", "ai", "import", "env", "new"} {
 		st.Panel.Set(panel)
 		tt.Frame()
 		if st.Panel.Peek() != panel {
@@ -361,7 +361,7 @@ func TestTheRequestsShowTheOrderTheUserGaveThem(t *testing.T) {
 // dragged to another place keeps that place in the tree and on disk.
 func TestDraggingARequestChangesItsPlace(t *testing.T) {
 	st := newTestState(t)
-	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	w, reqs, _, _, _, _, _, _ := st.Services()
 	if err := w.CreateCollection("c"); err != nil {
 		t.Fatalf("建不了集合：%v", err)
 	}
@@ -404,7 +404,7 @@ func TestDraggingARequestChangesItsPlace(t *testing.T) {
 // dragged to another place in the tree, and stays there.
 func TestDraggingARequestInTheTreeMovesIt(t *testing.T) {
 	st := newTestState(t)
-	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	w, reqs, _, _, _, _, _, _ := st.Services()
 	if err := w.CreateCollection("c"); err != nil {
 		t.Fatalf("建不了集合：%v", err)
 	}
@@ -1036,8 +1036,8 @@ func TestTheResponseSitsUnderTheRequest(t *testing.T) {
 	}
 }
 
-// TestTheRunTellsTheUserAtOnce checks that clicking the run button shows
-// that the run began, without waiting for the last request to come back.
+// TestTheRunTellsTheUserAtOnce checks that a run shows that it began,
+// without waiting for the last request to come back.
 func TestTheRunTellsTheUserAtOnce(t *testing.T) {
 	// A server that answers only when the test says so, so the run is
 	// still going when the window is looked at.
@@ -1057,10 +1057,7 @@ func TestTheRunTellsTheUserAtOnce(t *testing.T) {
 	st.DraftURL.Set(srv.URL + "/ping")
 	st.Save()
 
-	// A click on the button of the toolbar.
-	if err := tt.Click("跑集合"); err != nil {
-		t.Fatalf("点不到跑集合按钮：%v", err)
-	}
+	st.RunCollection(context.Background())
 	tt.Frame()
 
 	if !st.Running.Peek() {
@@ -1072,10 +1069,49 @@ func TestTheRunTellsTheUserAtOnce(t *testing.T) {
 	if !tt.HasText("运行中") {
 		t.Errorf("窗口没有说它在跑：%q", tt.Texts())
 	}
-	if !tt.HasText("跑集合中") {
-		t.Errorf("按钮没有说它在跑：%q", tt.Texts())
-	}
 	close(release)
+}
+
+// TestTheRunButtonIsGreyedOut checks that the button to run the whole
+// collection cannot be used for now: it is there, but greyed out.
+func TestTheRunButtonIsGreyedOut(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	if !tt.HasText("跑集合") {
+		t.Fatalf("工具栏里没有跑集合按钮：%q", tt.Texts())
+	}
+	// Clicking it does nothing: no run begins.
+	if err := tt.Click("跑集合"); err == nil {
+		t.Log("按钮可以点到，但什么也没发生")
+	}
+	tt.Frame()
+	if st.Running.Peek() {
+		t.Error("点了一下就跑起来了，这个按钮应该用不了")
+	}
+	if st.Panel.Peek() == "runner" {
+		t.Error("点了一下就打开了结果面板，这个按钮应该用不了")
+	}
+}
+
+// TestTheToolbarShowsTheEnvironment checks that the button to the
+// environments is called 环境, and that the history is gone for good.
+func TestTheToolbarShowsTheEnvironment(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	texts := tt.Texts()
+	if !contains(texts, "环境") {
+		t.Errorf("工具栏里没有环境按钮：%q", texts)
+	}
+	if contains(texts, "环境变量") {
+		t.Errorf("工具栏里还写着环境变量：%q", texts)
+	}
+	if contains(texts, "历史") {
+		t.Errorf("工具栏里还有历史：%q", texts)
+	}
 }
 
 // TestTheSendTellsTheUserAtOnce checks that clicking the send button shows
@@ -1113,7 +1149,7 @@ func TestTheSendTellsTheUserAtOnce(t *testing.T) {
 // above it or below it: the user sees where it lands before letting go.
 func TestDraggingShowsWhereTheRequestWouldGo(t *testing.T) {
 	st := newTestState(t)
-	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	w, reqs, _, _, _, _, _, _ := st.Services()
 	if err := w.CreateCollection("c"); err != nil {
 		t.Fatalf("建不了集合：%v", err)
 	}
@@ -1162,7 +1198,7 @@ func TestDraggingShowsWhereTheRequestWouldGo(t *testing.T) {
 // its shape when the sidebar is narrow.
 func TestTheSidebarTextStaysOnOneLine(t *testing.T) {
 	st := newTestState(t)
-	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	w, reqs, _, _, _, _, _, _ := st.Services()
 	if err := w.CreateCollection("c"); err != nil {
 		t.Fatalf("建不了集合：%v", err)
 	}
