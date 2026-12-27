@@ -112,6 +112,115 @@ func TestTreeAllHoldsEveryCollection(t *testing.T) {
 	}
 }
 
+func TestRequestsShowByTheTimeTheyWereAdded(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateCollection("c"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"一", "二", "三"} {
+		req := model.Request{Name: name, Method: "GET", URL: "https://example.com"}
+		if err := s.SaveRequest("c", name+".json", req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree, err := s.Tree("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The order they were added in is kept: the first one added is the
+	// first one shown.
+	want := []string{"一", "二", "三"}
+	if len(tree) != len(want) {
+		t.Fatalf("the collection holds %d entries, not %d", len(tree), len(want))
+	}
+	for i, name := range want {
+		if tree[i].Name != name {
+			t.Fatalf("entry %d is %q, not %q", i, tree[i].Name, name)
+		}
+	}
+}
+
+func TestTheOrderOfTheUserIsKept(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateCollection("c"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"一", "二", "三"} {
+		req := model.Request{Name: name, Method: "GET", URL: "https://example.com"}
+		if err := s.SaveRequest("c", name+".json", req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The user drags a request to another place: the order is theirs.
+	if err := s.SaveOrder("c", "", []string{"二.json", "一.json", "三.json"}); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := s.Tree("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"二", "一", "三"}
+	for i, name := range want {
+		if tree[i].Name != name {
+			t.Fatalf("entry %d is %q, not %q", i, tree[i].Name, name)
+		}
+	}
+	// A request that is new goes to the end of the order.
+	req := model.Request{Name: "四", Method: "GET", URL: "https://example.com"}
+	if err := s.SaveRequest("c", "四.json", req); err != nil {
+		t.Fatal(err)
+	}
+	tree, err = s.Tree("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree[len(tree)-1].Name != "四" {
+		t.Fatalf("the new request is at %q, not at the end", tree[len(tree)-1].Name)
+	}
+}
+
+func TestTheOrderOfAFolderIsKept(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateCollection("c"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateFolder("c", "", "f"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"一", "二"} {
+		req := model.Request{Name: name, Method: "GET", URL: "https://example.com"}
+		if err := s.SaveRequest("c", filepath.Join("f", name+".json"), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveOrder("c", "f", []string{"二.json", "一.json"}); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := s.Tree("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree) != 1 || tree[0].Type != model.NodeFolder {
+		t.Fatalf("the collection holds %d entries", len(tree))
+	}
+	children := tree[0].Children
+	if len(children) != 2 || children[0].Name != "二" || children[1].Name != "一" {
+		t.Fatalf("the folder holds %v", children)
+	}
+}
+
 func TestSecretsStayInTheirOwnFile(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir)

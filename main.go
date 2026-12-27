@@ -3,6 +3,7 @@
 package main
 
 import (
+	_ "embed"
 	"log"
 
 	"github.com/egoist/mygo"
@@ -11,6 +12,13 @@ import (
 	"mowen/internal/app"
 	mowenui "mowen/internal/ui"
 )
+
+// iconPNG is the app icon. It is embedded so that the Dock tile shows it
+// even when the app runs from the sources, where there is no bundle to
+// take the icon from.
+//
+//go:embed resources/icon.png
+var iconPNG []byte
 
 // Version is the version of the app.
 const Version = "0.1.0"
@@ -21,6 +29,12 @@ func main() {
 	state.OpenWorkspace()
 
 	mygo.App.WhenReady(func() {
+		// The Dock tile of a bundle takes the icon from Info.plist; an app
+		// run from the sources has no bundle, so it gets one here.
+		if err := mygo.App.Dock.SetIcon(iconPNG); err != nil {
+			log.Printf("设置 Dock 图标失败：%v", err)
+		}
+
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:           "MoWen 莫问",
 			Width:           1320,

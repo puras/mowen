@@ -24,7 +24,13 @@ var (
 	colDanger     = s.Hex("#EF4444")
 	colWarning    = s.Hex("#F5A524")
 	colSuccess    = s.Hex("#2BD9A8")
-	colSelection  = s.Hex("#1B3A33")
+	// colSelection is the background of the row that is picked in the
+	// tree: a gray, not the green of the accent, so that what is
+	// picked does not look like what went well.
+	colSelection = s.Hex("#4A5361")
+	// colMethodGet is the color of GET. The methods each have their
+	// own, and none of them is the green of the accent.
+	colMethodGet = s.Hex("#22D3EE")
 )
 
 // The theme of the window: the dark one, with the colors of the app.
@@ -60,12 +66,14 @@ var (
 		s.Background(colBackground), s.TextColor(colText),
 	)
 	stySidebar = s.Of(
-		s.Width(268), s.Height(s.Fill),
+		// The width of the sidebar is the divider's business: it is
+		// the user's to drag.
+		s.Height(s.Fill),
 		s.Background(colSurface),
 		s.BorderWidth(1), s.BorderColor(colBorder),
 	)
 	styPanel = s.Of(
-		s.Width(s.Fill), s.Height(s.Fill),
+		s.Height(s.Fill),
 		s.Background(colBackground),
 	)
 	styCard = s.Of(

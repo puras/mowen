@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -84,6 +85,17 @@ type State struct {
 	// response takes the rest. The user drags the divider to change it.
 	SplitPercent *ui.Signal[float32]
 
+	// SidebarWidth is how wide the sidebar is. The user drags the
+	// divider between it and the panels to change it, and the width is
+	// kept for the next session.
+	SidebarWidth *ui.Signal[float32]
+
+	// DropHint is where a request would go if it were let go now: the
+	// request it is over, and whether it goes above it or below it.
+	// The tree reads it to draw the line that says where the request
+	// would land.
+	DropHint *ui.Signal[dropHint]
+
 	// The item the user is making: in which collection, in which folder,
 	// and whether it is a request or a folder.
 	NewIn     *ui.Signal[newTarget]
@@ -151,6 +163,7 @@ func (s *State) setContext(c *ui.Context) {
 func NewState(a *app.App) *State {
 	s := &State{App: a}
 	s.Workspace = ui.NewSignal("")
+	s.DropHint = ui.NewSignal(dropHint{})
 	s.WelcomeName = ui.NewSignal("mowen")
 	s.Collections = ui.NewSignalFunc([]string(nil), func(a, b []string) bool {
 		return strings.Join(a, "\x00") == strings.Join(b, "\x00")
@@ -183,6 +196,7 @@ func NewState(a *app.App) *State {
 	s.Panel = ui.NewSignal("")
 	s.Toast = ui.NewSignal("")
 	s.SplitPercent = ui.NewSignal(float32(55))
+	s.SidebarWidth = ui.NewSignal(sidebarWidth(a))
 	s.NewIn = ui.NewSignal(newTarget{})
 	s.NameOpen = ui.NewSignal(false)
 	s.NameText = ui.NewSignal("")
@@ -204,6 +218,157 @@ func NewState(a *app.App) *State {
 	s.cells = map[string]*ui.Signal[string]{}
 	s.flags = map[string]*ui.Signal[bool]{}
 	return s
+}
+
+// sidebarWidth is how wide the sidebar was the last time the app was
+// open: the user may have dragged it, and the width they chose is
+// theirs.
+func sidebarWidth(a *app.App) float32 {
+	w := a.SidebarWidth()
+	if w < 200 || w > 460 {
+		return 240
+	}
+	return w
+}
+
+// setDropHint says where a request would go if it were let go now: the
+// line goes above the row when the pointer is in its upper half, and
+// below it when the pointer is in the lower half.
+func (s *State) setDropHint(path string, at ui.Point, row ui.Element) {
+	before := true
+	if b := row.Bounds(); b.H > 0 {
+		before = at.Y < b.Y+b.H/2
+	}
+	s.DropHint.Set(dropHint{Path: path, Before: before})
+}
+
+// SortByTime forgets the order the user gave to a folder, so that what
+// is in it shows by the time it was added again.
+func (s *State) SortByTime(collection, folder string) {
+	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	if err := reqs.SortByTime(collection, folder); err != nil {
+		s.Toast.Set("排不了：" + err.Error())
+		return
+	}
+	s.Refresh()
+	s.Toast.Set("按添加时间排好了")
+}
+
+// ReorderRequest puts a request where the user dropped it: the order of
+// the requests in a folder is the user's, not the app's.
+func (s *State) ReorderRequest(dragged dragReq, target model.TreeNode, at ui.Point, row ui.Element) {
+	if dragged.Collection != target.Collection {
+		s.Toast.Set("只能在同一个集合里排序")
+		return
+	}
+	dir := folderOf(dragged.Path)
+	if dir != folderOf(target.Path) {
+		s.Toast.Set("只能在同一个文件夹里排序")
+		return
+	}
+	// Where it was let go: above the row it was let go over, or below.
+	before := true
+	if b := row.Bounds(); b.H > 0 {
+		before = at.Y < b.Y+b.H/2
+	}
+	children := s.folderChildren(dragged.Collection, dir)
+	moved := filepath.Base(dragged.Path)
+	names := make([]string, 0, len(children))
+	for _, c := range children {
+		if c.Type == model.NodeRequest {
+			names = append(names, filepath.Base(c.Path))
+			continue
+		}
+		names = append(names, c.Name)
+	}
+	rest := make([]string, 0, len(names))
+	for _, n := range names {
+		if n != moved {
+			rest = append(rest, n)
+		}
+	}
+	if len(rest) == len(names) {
+		return
+	}
+	out := reorderNames(names, moved, filepath.Base(target.Path), before)
+	if out == nil {
+		return
+	}
+	_, reqs, _, _, _, _, _, _, _ := s.Services()
+	if err := reqs.Reorder(dragged.Collection, dir, out); err != nil {
+		s.Toast.Set("排不了：" + err.Error())
+		return
+	}
+	s.Refresh()
+}
+
+// reorderNames puts the entry that was moved where it was dropped: above
+// the entry it was dropped on, or below it. The names are the ones on
+// disk, and the moved one is taken out of them first.
+func reorderNames(names []string, moved, target string, before bool) []string {
+	rest := make([]string, 0, len(names))
+	found := false
+	for _, n := range names {
+		if n == moved {
+			found = true
+			continue
+		}
+		rest = append(rest, n)
+	}
+	if !found {
+		return nil
+	}
+	at := indexOf(rest, target)
+	if at < 0 {
+		return nil
+	}
+	if !before {
+		at++
+	}
+	out := make([]string, 0, len(names))
+	out = append(out, rest[:at]...)
+	out = append(out, moved)
+	out = append(out, rest[at:]...)
+	return out
+}
+
+// folderChildren returns what is in a folder of a collection, in the
+// order the tree shows it.
+func (s *State) folderChildren(collection, dir string) []model.TreeNode {
+	for _, node := range s.Tree.Peek() {
+		if node.Type != model.NodeCollection || node.Name != collection {
+			continue
+		}
+		if dir == "" {
+			return node.Children
+		}
+		for _, child := range node.Children {
+			if child.Type == model.NodeFolder && child.Path == dir {
+				return child.Children
+			}
+		}
+	}
+	return nil
+}
+
+// folderOf is the folder a path is in, empty for the root of a
+// collection.
+func folderOf(path string) string {
+	dir := filepath.Dir(path)
+	if dir == "." {
+		return ""
+	}
+	return dir
+}
+
+// indexOf tells where a name is in a list, -1 when it is not in it.
+func indexOf(list []string, name string) int {
+	for i, n := range list {
+		if n == name {
+			return i
+		}
+	}
+	return -1
 }
 
 // nextID gives a line an ID of its own, so the table keeps it while it

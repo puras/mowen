@@ -16,15 +16,10 @@ import (
 func requestBuilder(st *State) {
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))).Children(func() {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-			// The tree holds every collection, so the request says
-			// where it lives.
-			ui.Show(func() bool { return st.RequestCollection.Get() != "" }, func() {
-				ui.Text(func() string { return st.RequestCollection.Get() }).
-					Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted), s.Width(90), s.MaxWidth(90), s.SingleLine(true), s.Ellipsis("…"))).
-					Tooltip(st.RequestCollection).Label("请求所在的集合")
-			})
+			// The row holds the request itself: the method, the address,
+			// and the two buttons that act on it.
 			ui.Select(st.DraftMethod, []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}).
-				Style(s.Of(s.Width(120))).OnChange(func() { st.Dirty.Set(true) })
+				Style(s.Of(s.Width(150))).OnChange(func() { st.Dirty.Set(true) })
 			ui.TextInput(st.DraftURL).Style(styInput).Placeholder("https://api.example.com/path").
 				Label("请求地址").
 				OnChange(func() { st.Dirty.Set(true) })

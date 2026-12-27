@@ -10,8 +10,9 @@ import (
 	"mowen/internal/model"
 )
 
-// sidebar is the tree of the collections, with the environment in use above
-// it and the way into the other panels below it.
+// sidebar is the tree of the collections, with the way into the other
+// panels below it. The environment is not here: it belongs to the whole
+// workspace, not to a collection, so it lives in the toolbar.
 func sidebar(st *State) {
 	ui.Column().Style(stySidebar).Children(func() {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8))).Children(func() {
@@ -25,38 +26,33 @@ func sidebar(st *State) {
 				Tooltip(st.Workspace).Label("工作区路径").
 				OnClick(func() { st.Panel.Set("settings") })
 		})
-		envPicker(st)
 		ui.Divider()
 		collections(st)
 		ui.Divider()
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(8), s.Gap(6))).Children(func() {
-			ui.Button("新建集合").OnClick(func() { st.AskNew("", "", "collection") })
-			ui.Button("环境").OnClick(func() { st.Panel.Set("env") })
-		})
+		newCollectionButton(st)
 	})
 }
 
-// envPicker chooses the environment in use.
-func envPicker(st *State) {
-	cur := st.Env
-	names := func() []string {
-		out := make([]string, 0, len(st.Environments.Get()))
-		for _, e := range st.Environments.Get() {
-			out = append(out, e.Name)
-		}
-		if len(out) == 0 {
-			out = []string{"（无环境）"}
-		}
-		return out
-	}
-	ui.Row().Style(s.Of(s.Width(s.Fill), s.Padding(8, 10), s.Gap(8))).Children(func() {
-		ui.Text("环境").Style(styLabel)
-		ui.Select(cur, names).Style(s.Of(s.Width(170), s.MaxWidth(170))).OnChange(func() {
-			_, _, envs, _, _, _, _, _, _ := st.Services()
-			_ = envs.Use(cur.Peek())
-			st.Refresh()
-		})
-	})
+// newCollectionButton is the way to make a collection: a quiet dashed line
+// at the foot of the sidebar. It says what it does without shouting over
+// the tree above it, and it wakes up when the pointer is on it.
+func newCollectionButton(st *State) {
+	ui.Row().Style(s.Of(
+		s.Width(s.Fill),
+		s.Padding(7, 10),
+		s.Radius(6),
+		s.Gap(8),
+		s.Align(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent),
+		s.BorderWidth(1),
+		s.BorderStyle(s.Dashed),
+		s.BorderColor(colBorder),
+		s.Hover(s.Background(colSurfaceAlt), s.BorderColor(colAccent)),
+	)).Children(func() {
+		ui.Text("+").Style(s.Of(s.FontSize(14), s.TextColor(colAccent)))
+		ui.Text("新建集合").Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
+	}).OnClick(func() { st.AskNew("", "", "collection") })
 }
 
 // folderName is the name of the folder a path points at: the last part
@@ -82,23 +78,38 @@ func collections(st *State) {
 	})
 }
 
+// dragReq is what a request drags: the request, and where it is.
+type dragReq struct {
+	Collection string
+	Path       string // the path of the request in its collection
+}
+
+// dropHint is where a request would go if it were let go now: the
+// request it is over, and whether it goes above it or below it.
+type dropHint struct {
+	Path   string
+	Before bool
+}
+
 // collectionRow is the row of a collection: it is the root of its part
 // of the tree, and it is told apart from what is in it.
 func collectionRow(st *State, n model.TreeNode) {
 	name := n.Name
-	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+	ui.Row().Style(s.Of(s.Width(s.MaxContent), s.MinWidth(s.Fill), s.Gap(6))).Children(func() {
 		ui.Text("▣").Style(s.Of(s.FontSize(12), s.TextColor(colAccent)))
 		ui.Text(name).Style(s.Of(
 			s.FontSize(13),
 			s.FontWeight(s.Semibold),
 			s.TextColor(colText),
-			// The collection in use is the one that is lit.
-			s.When(func() bool { return st.Collection.Get() == name }, s.TextColor(colAccent)),
+			s.SingleLine(true),
+			s.Shrink(0),
 			s.Grow(1),
 		)).Label("集合 " + name)
 	}).PopoverMenu(func(m *ui.Menu) {
 		m.Item("新建请求").OnClick(func() { st.AskNew(name, "", "request") })
 		m.Item("新建文件夹").OnClick(func() { st.AskNew(name, "", "folder") })
+		m.Separator()
+		m.Item("按添加时间排序").OnClick(func() { st.SortByTime(name, "") })
 		m.Separator()
 		m.Item("删除集合").Danger().OnClick(func() {
 			st.AskConfirm("删掉集合「"+name+"」和里面的所有东西？", func() {
@@ -114,28 +125,80 @@ func collectionRow(st *State, n model.TreeNode) {
 func collectionTree(st *State) {
 	tree := st.Tree
 	selected := st.Selected
-	ui.Tree(tree,
+	treeView := ui.Tree(tree,
 		func(n model.TreeNode) string { return nodeKey(n.Collection, n.Path) },
 		func(n model.TreeNode) []model.TreeNode { return n.Children },
-		func(n model.TreeNode, row ui.TreeRow) {
-			if n.Type == model.NodeCollection {
+		func(n model.TreeNode, row ui.TreeRow) {			if n.Type == model.NodeCollection {
 				collectionRow(st, n)
 				return
 			}
 			// What is in a collection knows the collection it is in.
 			col := n.Collection
 			if n.Type == model.NodeRequest {
-				ui.Row().Style(s.Gap(8)).Children(func() {
-					ui.Text(n.Method).Style(s.Of(s.FontSize(10), s.TextColor(methodColor(n.Method)), s.Width(44)))
-					ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText))).Label("请求 " + n.Name)
-				}).PopoverMenu(func(m *ui.Menu) {
-					m.Item("重命名").OnClick(func() { st.AskRename(col, n.Path) })
-					m.Item("复制一份").OnClick(func() { st.CopyEntry(col, n.Path) })
-					m.Separator()
-					m.Item("删除").Danger().OnClick(func() {
-						st.AskConfirm("删掉请求「"+n.Name+"」？", func() {
-							st.DeleteEntry(col, n.Path)
+				// The whole row is the handle: the user takes the
+				// request from where it is and puts it somewhere
+				// else. The marks at the start of the row say so.
+				var row ui.Element
+				ui.Column().Style(s.Of(s.MinWidth(s.Fill))).Children(func() {
+					// The line above the row says that the request
+					// would go above it.
+					ui.Show(func() bool {
+						hint := st.DropHint.Get()
+						return hint.Path == n.Path && hint.Before
+					}, func() {
+						ui.Box().Style(s.Of(s.Height(2), s.Background(colAccent)))
+					})
+					row = ui.Row().Style(s.Of(s.Width(s.MaxContent), s.MinWidth(s.Fill), s.Gap(6))).Children(func() {
+						ui.Text("⋮⋮").Style(s.Of(
+							s.FontSize(11),
+							s.TextColor(colTextMuted),
+							s.Cursor(s.CursorPointer),
+						))
+						ui.Text(n.Method).Style(s.Of(
+							s.FontSize(10), s.TextColor(methodColor(n.Method)), s.Width(52),
+						))
+						ui.Text(n.Name).Style(s.Of(
+							s.FontSize(13), s.TextColor(colText), s.SingleLine(true), s.Shrink(0),
+						)).Label("请求 " + n.Name)
+					})
+					row.Drag(dragReq{Collection: col, Path: n.Path})
+					row.OnDrop(func(v dragReq, at ui.Point) {
+						st.ReorderRequest(v, n, at, row)
+					})
+					// While the request is dragged over the row, the
+					// line says where it would go.
+					row.OnDragOver(func(v dragReq, over bool) {
+						if !over {
+							st.DropHint.Set(dropHint{})
+							return
+						}
+						st.DropHint.Set(dropHint{Path: n.Path})
+					})
+					row.OnDragMove(func(v dragReq, at ui.Point) {
+						st.setDropHint(n.Path, at, row)
+					})
+					row.OnDragging(func(dragging bool) {
+						if !dragging {
+							st.DropHint.Set(dropHint{})
+						}
+					})
+					row.PopoverMenu(func(m *ui.Menu) {
+						m.Item("重命名").OnClick(func() { st.AskRename(col, n.Path) })
+						m.Item("复制一份").OnClick(func() { st.CopyEntry(col, n.Path) })
+						m.Separator()
+						m.Item("删除").Danger().OnClick(func() {
+							st.AskConfirm("删掉请求「"+n.Name+"」？", func() {
+								st.DeleteEntry(col, n.Path)
+							})
 						})
+					})
+					// The line below the row says that the request
+					// would go below it.
+					ui.Show(func() bool {
+						hint := st.DropHint.Get()
+						return hint.Path == n.Path && !hint.Before
+					}, func() {
+						ui.Box().Style(s.Of(s.Height(2), s.Background(colAccent)))
 					})
 				})
 				return
@@ -143,14 +206,15 @@ func collectionTree(st *State) {
 			// A folder holds more, so the menu of it can make more, and
 			// what it makes goes inside it.
 			folder := n.Path
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
-				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.Grow(1))).Label("文件夹 " + n.Name)
+			ui.Row().Style(s.Of(s.Width(s.MaxContent), s.MinWidth(s.Fill), s.Gap(4))).Children(func() {
+				ui.Text(n.Name).Style(s.Of(s.FontSize(13), s.TextColor(colTextMuted), s.SingleLine(true), s.Shrink(0), s.Grow(1))).Label("文件夹 " + n.Name)
 			}).PopoverMenu(func(m *ui.Menu) {
 				m.Item("新建请求").OnClick(func() { st.AskNew(col, folder, "request") })
 				m.Item("新建文件夹").OnClick(func() { st.AskNew(col, folder, "folder") })
 				m.Separator()
 				m.Item("重命名").OnClick(func() { st.AskRename(col, n.Path) })
 				m.Item("复制一份").OnClick(func() { st.CopyEntry(col, n.Path) })
+				m.Item("按添加时间排序").OnClick(func() { st.SortByTime(col, folder) })
 				m.Item("删除").Danger().OnClick(func() {
 					st.AskConfirm("删掉文件夹「"+n.Name+"」和里面的所有东西？", func() {
 						st.DeleteEntry(col, n.Path)
@@ -168,6 +232,13 @@ func collectionTree(st *State) {
 				st.Expanded.Toggle(nodeKey(n.Collection, n.Path))
 			}
 		})
+	// The tree is as wide as the longest name in it: a narrow sidebar
+	// does not squeeze the names into two lines, it scrolls sideways.
+	treeView.Style(s.Width(s.MaxContent))
+	// The row that is picked shows in a gray, not in the green of the
+	// accent: the accent says what works, not what is chosen.
+	treeView.SelectionColor(colSelection)
+	treeView.SelectionTextColor(colText)
 
 	// The tree keeps what was chosen: a collection becomes the one in
 	// use, a request is opened in the builder.
@@ -207,7 +278,7 @@ func findNode(nodes []model.TreeNode, key string) *model.TreeNode {
 func methodColor(method string) s.Color {
 	switch method {
 	case "GET":
-		return colAccent
+		return colMethodGet
 	case "POST":
 		return s.Hex("#4C9AFF")
 	case "PUT":

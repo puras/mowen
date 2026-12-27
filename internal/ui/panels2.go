@@ -79,7 +79,9 @@ func importPane(st *State) {
 	})
 }
 
-// envPane is where the environments are listed and made.
+// envPane is where the environments are listed and made. An environment
+// works for the whole workspace: it has nothing to do with the
+// collections, so every request uses it.
 func envPane(st *State) {
 	envs := st.Environments
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12), s.Padding(16))).Children(func() {
@@ -88,22 +90,40 @@ func envPane(st *State) {
 			ui.Button("新建环境").OnClick(func() { st.NewEnvironment() })
 			ui.Spacer()
 			ui.Text("当前环境").Style(styLabel)
-			ui.Text(st.Env).Style(s.Of(s.FontSize(12), s.TextColor(colAccent)))
+			ui.Text(func() string {
+				if name := st.Env.Get(); name != "" {
+					return name
+				}
+				return "没有"
+			}).Style(s.Of(s.FontSize(12), s.TextColor(colAccent)))
 		})
+		ui.Text("环境对整个工作区生效，与集合无关。").
+			Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
 		ui.ScrollView().Style(styScroll).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
 				ui.For(envs, func(e model.Environment) string { return e.Name }, func(e model.Environment) {
+					// The environment in use says so, and cannot be
+					// taken again.
+					inUse := func() bool { return st.Env.Get() == e.Name }
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-						ui.Text(e.Name).Style(s.Of(s.FontSize(13), s.TextColor(colText)))
+						ui.Text(e.Name).Style(s.Of(
+							s.FontSize(13),
+							s.TextColor(colText),
+							s.When(inUse, s.TextColor(colAccent), s.FontWeight(s.Semibold)),
+						))
 						ui.Text(envSummary(e)).Style(s.Of(s.FontSize(11), s.TextColor(colTextMuted)))
 						ui.Spacer()
-						ui.Button("使用").OnClick(func() {
+						ui.Show(inUse, func() {
+							ui.Text("使用中").Style(s.Of(s.FontSize(11), s.TextColor(colAccent)))
+						})
+						ui.Button("使用").Disabled(inUse).OnClick(func() {
 							_, _, envSvc, _, _, _, _, _, _ := st.Services()
 							if err := envSvc.Use(e.Name); err != nil {
 								st.Toast.Set("换不了环境：" + err.Error())
 								return
 							}
 							st.Refresh()
+							st.Toast.Set("已切到环境「" + e.Name + "」")
 						})
 						ui.Button("删除").OnClick(func() {
 							_, _, envSvc, _, _, _, _, _, _ := st.Services()

@@ -105,6 +105,11 @@ type Item struct {
 	Name string `json:"name"`
 }
 
+// orderFile is the file that holds the order of the entries of a folder.
+// The order of the root of a collection lives in its collection.json, so
+// that a workspace keeps it where a person reads it.
+const orderFile = ".mowen-order.json"
+
 // ListCollections returns the names of every collection, sorted.
 func (s *Store) ListCollections() []string {
 	entries, err := os.ReadDir(s.path("collections"))
@@ -151,6 +156,10 @@ func (s *Store) SaveCollection(collection string, meta CollectionMeta) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	// The order of the entries is kept in the order file of the
+	// folder, so that what a person reads here is only what the
+	// collection is.
+	meta.Items = nil
 	data, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {
 		return err
@@ -183,8 +192,8 @@ func (s *Store) DeleteCollection(name string) error {
 func (s *Store) TreeAll() ([]model.TreeNode, error) {
 	var out []model.TreeNode
 	for _, name := range s.ListCollections() {
-		meta, _ := s.LoadCollection(name)
-		sub, err := s.walk(s.collectionDir(name), "", meta.Items, name)
+		order, _ := s.orderNames(name, "")
+		sub, err := s.walk(s.collectionDir(name), "", order, name)
 		if err != nil {
 			continue
 		}
@@ -205,11 +214,103 @@ func (s *Store) Tree(collection string) ([]model.TreeNode, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return nil, fmt.Errorf("找不到集合 %q", collection)
 	}
-	meta, _ := s.LoadCollection(collection)
-	return s.walk(dir, "", meta.Items, collection)
+	order, _ := s.orderNames(collection, "")
+	return s.walk(dir, "", order, collection)
 }
 
-func (s *Store) walk(dir, rel string, order []Item, collection string) ([]model.TreeNode, error) {
+// orderNames returns the order of the entries of a folder, and whether
+// the folder has an order of its own. A folder without one shows what
+// is in it by the time it was added.
+func (s *Store) orderNames(collection, dir string) ([]string, bool) {
+	full := s.collectionDir(collection)
+	if dir != "" {
+		full = filepath.Join(full, dir)
+	}
+	data, err := os.ReadFile(filepath.Join(full, orderFile))
+	if err != nil {
+		return nil, false
+	}
+	var names []string
+	if err := json.Unmarshal(data, &names); err != nil {
+		return nil, false
+	}
+	return names, true
+}
+
+// SaveOrder writes the order of the entries of a folder of a collection.
+// The names are the ones on disk: a request with its .json, a folder
+// without.
+func (s *Store) SaveOrder(collection, dir string, names []string) error {
+	full := s.collectionDir(collection)
+	if dir != "" {
+		full = filepath.Join(full, dir)
+	}
+	if err := os.MkdirAll(full, 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(names, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(full, orderFile), append(data, '\n'), 0o644)
+}
+
+// ClearOrder forgets the order of a folder, so what is in it shows by
+// the time it was added again.
+func (s *Store) ClearOrder(collection, dir string) error {
+	full := s.collectionDir(collection)
+	if dir != "" {
+		full = filepath.Join(full, dir)
+	}
+	err := os.Remove(filepath.Join(full, orderFile))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// insertOrder puts a new entry at the end of the order of its folder, so
+// the entries keep the order they were added in. A folder with no order
+// of its own keeps none: its entries show by the time they were added.
+func (s *Store) insertOrder(collection, dir, name string) {
+	names, ok := s.orderNames(collection, dir)
+	if !ok {
+		return
+	}
+	out := make([]string, 0, len(names)+1)
+	for _, n := range names {
+		if n != name {
+			out = append(out, n)
+		}
+	}
+	out = append(out, name)
+	_ = s.SaveOrder(collection, dir, out)
+}
+
+// entryKey is how an entry of a folder sorts: the folders come first,
+// then the requests by the time they were added, the newest first.
+func (s *Store) entryKey(collection, rel, name string) (bool, string) {
+	if !strings.HasSuffix(name, ".json") {
+		return true, ""
+	}
+	child := name
+	if rel != "" {
+		child = filepath.Join(rel, name)
+	}
+	req, err := s.LoadRequest(collection, child)
+	if err != nil {
+		return false, ""
+	}
+	// The ID of a request is the time it was made, so it tells one
+	// request from another even when they were made in the same second.
+	key := req.ID
+	if key == "" {
+		key = req.CreatedAt
+	}
+	return false, key
+}
+
+func (s *Store) walk(dir, rel string, order []string, collection string) ([]model.TreeNode, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -230,7 +331,8 @@ func (s *Store) walk(dir, rel string, order []Item, collection string) ([]model.
 			childRel = filepath.Join(rel, name)
 		}
 		if e.IsDir() {
-			sub, _ := s.walk(filepath.Join(dir, name), childRel, nil, collection)
+			subOrder, _ := s.orderNames(collection, childRel)
+			sub, _ := s.walk(filepath.Join(dir, name), childRel, subOrder, collection)
 			nodes = append(nodes, model.TreeNode{Name: name, Type: model.NodeFolder, Path: childRel, Collection: collection, Children: sub})
 			return
 		}
@@ -244,18 +346,37 @@ func (s *Store) walk(dir, rel string, order []Item, collection string) ([]model.
 		}
 		nodes = append(nodes, model.TreeNode{Name: strings.TrimSuffix(name, ".json"), Type: model.NodeRequest, Path: childRel, Collection: collection, Method: method})
 	}
+	// What has a place of its own comes first: the order the user
+	// gave it, by dragging it there.
 	for _, item := range order {
-		if e, ok := byName[item.Name]; ok {
-			appendNode(item.Name, e)
+		if e, ok := byName[item]; ok {
+			appendNode(item, e)
+			continue
+		}
+		// The order of a collection keeps the name without its .json.
+		if e, ok := byName[item+".json"]; ok {
+			appendNode(item+".json", e)
 		}
 	}
+	// What is left has no place of its own: it shows by the time it
+	// was added, the first one added first.
 	var rest []string
 	for name := range byName {
 		if !used[name] {
 			rest = append(rest, name)
 		}
 	}
-	sort.Strings(rest)
+	sort.Slice(rest, func(i, j int) bool {
+		fi, ki := s.entryKey(collection, rel, rest[i])
+		fj, kj := s.entryKey(collection, rel, rest[j])
+		if fi != fj {
+			return fi
+		}
+		if fi {
+			return rest[i] < rest[j]
+		}
+		return ki < kj
+	})
 	for _, name := range rest {
 		appendNode(name, byName[name])
 	}
@@ -272,9 +393,16 @@ func (s *Store) SaveRequest(collection, rel string, req model.Request) error {
 	if req.ID == "" {
 		req.ID = newID()
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if req.CreatedAt == "" {
 		req.CreatedAt = now
+		// A request that is new shows first: it goes to the top of
+		// the order of the folder it is in.
+		dir := filepath.Dir(rel)
+		if dir == "." {
+			dir = ""
+		}
+		s.insertOrder(collection, dir, filepath.Base(rel))
 	}
 	req.UpdatedAt = now
 	data, err := json.MarshalIndent(req, "", "  ")

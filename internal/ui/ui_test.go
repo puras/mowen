@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"image"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,9 @@ import (
 func newTestState(t *testing.T) *State {
 	t.Helper()
 	dir := t.TempDir()
+	// The home of the test is a temporary directory, so the tests never
+	// touch what the app keeps between the sessions of the user.
+	t.Setenv("HOME", t.TempDir())
 	a := app.New()
 	w := app.Workspace{App: a}
 	if err := w.Open(dir); err != nil {
@@ -262,14 +266,6 @@ func TestTheSidebarShowsOnlyTheNameOfTheWorkspace(t *testing.T) {
 	if tt.HasText("/Users/某人/工作区") {
 		t.Errorf("侧栏把整条路径都摊开了：%q", tt.Texts())
 	}
-	// The labels of the two rows stay as they are.
-	if !tt.HasText("工作区") {
-		t.Errorf("没有「工作区」这个说法：%q", tt.Texts())
-	}
-	if !tt.HasText("环境") {
-		t.Errorf("没有「环境」这个说法：%q", tt.Texts())
-	}
-
 	// The label and the name are on one line, side by side, not one
 	// under the other.
 	label, ok := tt.Find("工作区")
@@ -285,6 +281,162 @@ func TestTheSidebarShowsOnlyTheNameOfTheWorkspace(t *testing.T) {
 	}
 	if label.X+label.W > name.X {
 		t.Errorf("「工作区」和名字叠在一起了：%v 和 %v", label, name)
+	}
+}
+
+// TestTheSidebarCanBeResized checks that the sidebar has a width of its
+// own, so the user can drag the divider between it and the panels.
+func TestTheSidebarCanBeResized(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+	st.SidebarWidth.Set(240)
+	tt.Frame()
+	before, ok := tt.Find("请求地址")
+	if !ok {
+		t.Fatalf("窗口里没有请求地址框")
+	}
+	st.SidebarWidth.Set(400)
+	tt.Frame()
+	after, ok := tt.Find("请求地址")
+	if !ok {
+		t.Fatalf("窗口里没有请求地址框")
+	}
+	if after.X <= before.X {
+		t.Fatalf("侧栏变宽了，面板没有跟着让开：%v -> %v", before.X, after.X)
+	}
+}
+
+// TestTheRequestsShowTheOrderTheUserGaveThem checks the order the tree
+// keeps after a request was dragged to another place.
+func TestTheRequestsShowTheOrderTheUserGaveThem(t *testing.T) {
+	names := []string{"a.json", "b.json", "c.json"}
+	got := reorderNames(names, "c.json", "a.json", false)
+	want := []string{"a.json", "c.json", "b.json"}
+	if len(got) != len(want) {
+		t.Fatalf("the order is %v, not %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("the order is %v, not %v", got, want)
+		}
+	}
+	// Dropped above the row it was let go over, it goes before it.
+	got = reorderNames(names, "c.json", "b.json", true)
+	want = []string{"a.json", "c.json", "b.json"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("the order is %v, not %v", got, want)
+		}
+	}
+	// A request that is not in the folder is not moved.
+	if reorderNames(names, "z.json", "a.json", true) != nil {
+		t.Fatalf("a request that is not there was moved: %v", reorderNames(names, "z.json", "a.json", true))
+	}
+}
+
+// TestDraggingARequestChangesItsPlace checks that a request that was
+// dragged to another place keeps that place in the tree and on disk.
+func TestDraggingARequestChangesItsPlace(t *testing.T) {
+	st := newTestState(t)
+	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	if err := w.CreateCollection("c"); err != nil {
+		t.Fatalf("建不了集合：%v", err)
+	}
+	if _, err := reqs.New("c", "", "一"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	if _, err := reqs.New("c", "", "二"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	st.Refresh()
+	children := st.Tree.Peek()[0].Children
+	if len(children) != 2 || children[0].Name != "一" {
+		t.Fatalf("the requests are not in the order they were added: %v", children)
+	}
+	var one, two model.TreeNode
+	for _, c := range children {
+		if c.Name == "一" {
+			one = c
+		} else {
+			two = c
+		}
+	}
+	// The request is dragged onto the other one: it goes before it.
+	st.ReorderRequest(dragReq{Collection: "c", Path: two.Path}, one, ui.Point{}, ui.Element{})
+	children = st.Tree.Peek()[0].Children
+	if len(children) != 2 || children[0].Name != "二" {
+		t.Fatalf("the request did not move: %v", children)
+	}
+	// The order is on disk, not only in the window.
+	tree, err := w.Tree("c")
+	if err != nil {
+		t.Fatalf("读不了集合：%v", err)
+	}
+	if len(tree) != 2 || tree[0].Name != "二" {
+		t.Fatalf("the order is not on disk: %v", tree)
+	}
+}
+
+// TestDraggingARequestInTheTreeMovesIt checks that a request can be
+// dragged to another place in the tree, and stays there.
+func TestDraggingARequestInTheTreeMovesIt(t *testing.T) {
+	st := newTestState(t)
+	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	if err := w.CreateCollection("c"); err != nil {
+		t.Fatalf("建不了集合：%v", err)
+	}
+	if _, err := reqs.New("c", "", "一"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	if _, err := reqs.New("c", "", "二"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	st.Refresh()
+	st.Expanded.Add("c")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+	handle, ok := tt.Find("⋮⋮")
+	if !ok {
+		t.Fatalf("树里没有拖动的手柄：%q", tt.Texts())
+	}
+	target, ok := tt.Find("请求 二")
+	if !ok {
+		t.Fatalf("树里没有第二个请求：%q", tt.Texts())
+	}
+	// The handle is let go over the lower half of the other request, so
+	// it goes after it.
+	tt.Drag(
+		ui.Point{X: handle.X + handle.W/2, Y: handle.Y + handle.H/2},
+		ui.Point{X: target.X + target.W/2, Y: target.Y + target.H - 1},
+	)
+	tt.Frame()
+	children := st.Tree.Peek()[0].Children
+	if len(children) != 2 || children[0].Name != "二" {
+		t.Fatalf("the request was not moved: %v", children)
+	}
+}
+
+// TestTheEnvironmentIsNotInTheSidebar checks that the environment, which
+// belongs to the whole workspace and not to a collection, is entered from
+// the toolbar on the right and not from the sidebar.
+func TestTheEnvironmentIsNotInTheSidebar(t *testing.T) {
+	st := newTestState(t)
+	tt := ui.NewTester(View(st), 1320, 840)
+
+	st.Env.Set("开发")
+	tt.Frame()
+
+	env, ok := tt.Find("环境 · 开发")
+	if !ok {
+		t.Fatalf("找不到环境按钮：%q", tt.Texts())
+	}
+	// The sidebar is 268 wide: the environment is to the right of it.
+	if env.X < 268 {
+		t.Errorf("「环境」还在侧栏里：%v", env)
+	}
+	// The button says which environment is in use.
+	if !tt.HasText("环境 · 开发") {
+		t.Errorf("按钮没有说当前环境：%q", tt.Texts())
 	}
 }
 
@@ -931,4 +1083,125 @@ func TestTheSendTellsTheUserAtOnce(t *testing.T) {
 		t.Errorf("窗口没有说它在发：%q", tt.Texts())
 	}
 	close(release)
+}
+
+// TestDraggingShowsWhereTheRequestWouldGo checks that, while a request
+// is being dragged over another one, the app says whether it would go
+// above it or below it: the user sees where it lands before letting go.
+func TestDraggingShowsWhereTheRequestWouldGo(t *testing.T) {
+	st := newTestState(t)
+	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	if err := w.CreateCollection("c"); err != nil {
+		t.Fatalf("建不了集合：%v", err)
+	}
+	if _, err := reqs.New("c", "", "一"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	if _, err := reqs.New("c", "", "二"); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	st.Refresh()
+	st.Expanded.Add("c")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+	handle, ok := tt.Find("⋮⋮")
+	if !ok {
+		t.Fatalf("树里没有拖动的手柄：%q", tt.Texts())
+	}
+	target, ok := tt.Find("请求 二")
+	if !ok {
+		t.Fatalf("树里没有第二个请求：%q", tt.Texts())
+	}
+	// The request is taken and moved over the upper half of the other
+	// one, but not let go yet.
+	tt.PressButton(ui.Point{X: handle.X + handle.W/2, Y: handle.Y + handle.H/2}, 0, 1)
+	tt.MoveTo(ui.Point{X: target.X + target.W/2, Y: target.Y + 1})
+	tt.Frame()
+	hint := st.DropHint.Peek()
+	if hint.Path == "" {
+		t.Fatal("拖动的时候没有说出会落在哪里")
+	}
+	if !hint.Before {
+		t.Fatal("指针在上面的一半，应该是落在上面")
+	}
+	// The lower half says the other thing.
+	tt.MoveTo(ui.Point{X: target.X + target.W/2, Y: target.Y + target.H - 1})
+	tt.Frame()
+	hint = st.DropHint.Peek()
+	if hint.Before {
+		t.Fatal("指针在下面的一半，应该是落在下面")
+	}
+	tt.ReleaseButton(ui.Point{X: target.X + target.W/2, Y: target.Y + target.H - 1}, 0)
+}
+
+// TestTheSidebarTextStaysOnOneLine checks that a long name in the
+// sidebar does not wrap: the name stays on one line, so the tree keeps
+// its shape when the sidebar is narrow.
+func TestTheSidebarTextStaysOnOneLine(t *testing.T) {
+	st := newTestState(t)
+	w, reqs, _, _, _, _, _, _, _ := st.Services()
+	if err := w.CreateCollection("c"); err != nil {
+		t.Fatalf("建不了集合：%v", err)
+	}
+	name := "一个很长的请求名字用来把侧栏挤窄看看它会不会换行"
+	if _, err := reqs.New("c", "", name); err != nil {
+		t.Fatalf("建不了请求：%v", err)
+	}
+	st.Refresh()
+	st.Expanded.Add("c")
+	st.SidebarWidth.Set(200)
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+	r, ok := tt.Find("请求 " + name)
+	if !ok {
+		t.Fatalf("树里没有那个请求：%q", tt.Texts())
+	}
+	// One line of text is not much taller than the text itself; a name
+	// that wrapped would be much taller.
+	if r.H > 30 {
+		t.Fatalf("名字换行了，行高是 %v", r.H)
+	}
+	// The name keeps its width: the tree grows sideways instead of
+	// squeezing the text, so the sidebar can be scrolled sideways.
+	if r.W <= 200 {
+		t.Fatalf("名字被挤窄了，宽度是 %v", r.W)
+	}
+	// And the sidebar really scrolls sideways, so the whole name can be
+	// seen.
+	before := tt.Image()
+	tt.Scroll(ui.Point{X: 100, Y: 300}, 120, 0)
+	tt.Frame()
+	after := tt.Image()
+	if sameSideways(before, after) {
+		t.Logf("没有横向变化")
+		for y := 0; y < 200; y++ {
+			for x := 0; x < 260; x++ {
+				i := before.PixOffset(x, y)
+				j := after.PixOffset(x, y)
+				if before.Pix[i] != after.Pix[j] {
+					t.Logf("第一个差别在 %d,%d", x, y)
+					break
+				}
+			}
+		}
+		t.Fatal("侧栏不能横向滚动")
+	}
+}
+
+// sameSideways says whether the left part of the window looks the same
+// in the two pictures: if it does, nothing moved sideways.
+func sameSideways(a, b *image.RGBA) bool {
+	if a == nil || b == nil {
+		return true
+	}
+	for y := 0; y < a.Rect.Dy() && y < b.Rect.Dy(); y++ {
+		for x := 0; x < 200 && x < a.Rect.Dx() && x < b.Rect.Dx(); x++ {
+			i := a.PixOffset(x, y)
+			j := b.PixOffset(x, y)
+			if a.Pix[i] != b.Pix[j] || a.Pix[i+1] != b.Pix[j+1] || a.Pix[i+2] != b.Pix[j+2] {
+				return false
+			}
+		}
+	}
+	return true
 }

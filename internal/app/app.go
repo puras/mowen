@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -163,6 +164,56 @@ func (w Workspace) Remember() error {
 	return os.WriteFile(filepath.Join(dir, "workspace"), []byte(w.App.store.Root()), 0o644)
 }
 
+// uiFile is the file that keeps what the window looks like between the
+// sessions. It is not in the workspace: how wide the sidebar is belongs
+// to the app, not to the work.
+const uiFile = "ui.json"
+
+// uiState is what the window keeps between the sessions.
+type uiState struct {
+	SidebarWidth float32 `json:"sidebarWidth,omitempty"`
+}
+
+// uiState reads what the window keeps between the sessions.
+func (a *App) uiState() uiState {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return uiState{}
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".mowen", uiFile))
+	if err != nil {
+		return uiState{}
+	}
+	var out uiState
+	_ = json.Unmarshal(data, &out)
+	return out
+}
+
+// SetSidebarWidth keeps the width of the sidebar for the next session.
+func (a *App) SetSidebarWidth(width float32) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	dir := filepath.Join(home, ".mowen")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	state := a.uiState()
+	state.SidebarWidth = width
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(dir, uiFile), append(data, '\n'), 0o644)
+}
+
+// SidebarWidth is the width the sidebar had the last time the app was
+// open.
+func (a *App) SidebarWidth() float32 {
+	return a.uiState().SidebarWidth
+}
+
 // Config returns the configuration of the workspace.
 func (w Workspace) Config() model.Config { return w.App.store.LoadConfig() }
 
@@ -259,6 +310,19 @@ func (r Requests) New(collection, folder, name string) (model.Request, error) {
 		return req, err
 	}
 	return r.App.store.LoadRequest(collection, path)
+}
+
+// Reorder writes the order of the entries of a folder of a collection:
+// the names are the ones on disk, and the folder is the one in the
+// collection, empty for its root.
+func (r Requests) Reorder(collection, folder string, names []string) error {
+	return r.App.store.SaveOrder(collection, folder, names)
+}
+
+// SortByTime forgets the order of a folder, so what is in it shows by
+// the time it was added again.
+func (r Requests) SortByTime(collection, folder string) error {
+	return r.App.store.ClearOrder(collection, folder)
 }
 
 // Environments service: the variables and the secrets.

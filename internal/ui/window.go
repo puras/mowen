@@ -39,6 +39,23 @@ func View(st *State) func() {
 
 		command.Palette(st.Palette, st.Commands(), st.RunCommand)
 
+		// The width of the sidebar is the user's: they drag the
+		// divider to change it, and it is kept for the next session.
+		// It is written when the drag is over, so a drag does not
+		// write the file on every step of it.
+		var saveWidth *time.Timer
+		ui.Watch(st.SidebarWidth.Get, func(width, prev float32) {
+			if width == prev {
+				return
+			}
+			if saveWidth != nil {
+				saveWidth.Stop()
+			}
+			saveWidth = time.AfterFunc(400*time.Millisecond, func() {
+				st.App.SetSidebarWidth(width)
+			})
+		})
+
 		newNameBox(st)
 		confirmBox(st)
 
@@ -47,34 +64,42 @@ func View(st *State) func() {
 				toolbar(st)
 			})
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-				ui.Show(func() bool { return st.Panel.Get() != "welcome" }, func() {
-					sidebar(st)
+				ui.Show(func() bool { return st.Panel.Get() == "welcome" }, func() {
+					welcomePane(st)
 				})
-				ui.Column().Style(styPanel).Children(func() {
-					ui.Show(func() bool { return st.Panel.Get() == "welcome" }, func() {
-						welcomePane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "" }, func() {
-						workspace(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "settings" }, func() {
-						settingsPane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "runner" }, func() {
-						runnerPane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "ai" }, func() {
-						aiPane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "import" }, func() {
-						importPane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "history" }, func() {
-						historyPane(st)
-					})
-					ui.Show(func() bool { return st.Panel.Get() == "env" }, func() {
-						envPane(st)
-					})
+				ui.Show(func() bool { return st.Panel.Get() != "welcome" }, func() {
+					// The sidebar and the panels share the room,
+					// and the divider between them is the user's
+					// to drag.
+					ui.Split(st.SidebarWidth, func() {
+						sidebar(st)
+					}, func() {
+						ui.Column().Style(styPanel).Children(func() {
+							ui.Show(func() bool { return st.Panel.Get() == "" }, func() {
+								workspace(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "settings" }, func() {
+								settingsPane(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "runner" }, func() {
+								runnerPane(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "ai" }, func() {
+								aiPane(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "import" }, func() {
+								importPane(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "history" }, func() {
+								historyPane(st)
+							})
+							ui.Show(func() bool { return st.Panel.Get() == "env" }, func() {
+								envPane(st)
+							})
+						})
+					}).Limits(ui.SplitLimits{FirstMin: 200, FirstMax: 460}).
+						Reset(240).Handle(8).Label("侧栏分割线").
+						Style(s.Of(s.Width(s.Fill), s.Height(s.Fill)))
 				})
 			})
 			toast(st)
@@ -175,6 +200,16 @@ func toolbar(st *State) {
 		ui.Text("MoWen 莫问").Style(styTitle)
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
+		// The environment belongs to the whole workspace, not to a
+		// collection, so it sits here and not in the sidebar. The button
+		// says which environment is in use, and opens the place where
+		// the environments are listed.
+		ui.Button(func() string {
+			if name := st.Env.Get(); name != "" {
+				return "环境 · " + name
+			}
+			return "环境"
+		}).OnClick(func() { st.Panel.Set("env") })
 		ui.Button(func() string {
 			if st.Running.Get() {
 				return "跑集合中…"
