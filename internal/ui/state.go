@@ -55,6 +55,12 @@ type State struct {
 	Missing  *ui.Signal[[]string]
 	Sending  *ui.Signal[bool]
 
+	// Beautify says whether the JSON that came back is laid out over
+	// many lines and colored, so that it can be read. It is on to
+	// begin with, and the user turns it off when they want the raw
+	// text.
+	Beautify *ui.Signal[bool]
+
 	// RequestCollection is the collection the request being edited is
 	// in. It is not always the collection in use: the tree shows them
 	// all at once, and the request the user opens may be in another.
@@ -186,6 +192,7 @@ func NewState(a *app.App) *State {
 	s.Asserts = ui.NewSignalFunc([]model.AssertionResult(nil), nil)
 	s.Missing = ui.NewSignalFunc([]string(nil), nil)
 	s.Sending = ui.NewSignal(false)
+	s.Beautify = ui.NewSignal(true)
 	s.History = ui.NewSignalFunc([]model.HistoryItem(nil), nil)
 	s.Report = ui.NewSignalFunc(model.RunReport{}, nil)
 	s.Results = ui.NewSignalFunc([]model.RunResult(nil), nil)

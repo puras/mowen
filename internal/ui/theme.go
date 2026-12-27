@@ -31,6 +31,13 @@ var (
 	// colMethodGet is the color of GET. The methods each have their
 	// own, and none of them is the green of the accent.
 	colMethodGet = s.Hex("#22D3EE")
+	// The colors of the pieces of a JSON answer, so that its shape can
+	// be read at a glance.
+	colJSONKey     = s.Hex("#7DD3FC")
+	colJSONString  = s.Hex("#86EFAC")
+	colJSONNumber  = s.Hex("#F5A524")
+	colJSONLiteral = s.Hex("#C4B5FD")
+	colJSONPunct   = s.Hex("#8B9AAB")
 )
 
 // The theme of the window: the dark one, with the colors of the app.
@@ -92,6 +99,13 @@ var (
 	styMonoBlock = s.Of(
 		s.Font("monospace"), s.FontSize(12),
 		s.Width(s.Fill), s.TextColor(colText),
+	)
+	// styJSON is the pretty JSON: monospaced, and broken anywhere so
+	// that a long line does not run out of the pane.
+	styJSON = s.Of(
+		s.Font("monospace"), s.FontSize(12),
+		s.Width(s.Fill), s.TextColor(colText),
+		s.BreakAll(true),
 	)
 	styToolbar = s.Of(
 		s.Width(s.Fill),

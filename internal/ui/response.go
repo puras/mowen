@@ -20,6 +20,7 @@ func responsePane(st *State) {
 			ui.Show(func() bool { return st.Sending.Get() }, func() {
 				ui.Text("发送中…").Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
 			})
+			beautifyButton(st)
 			ui.Button("复制").OnClick(func() {
 				ui.Current().Clipboard().SetText(st.Response.Peek().Body)
 				st.Toast.Set("已复制")
@@ -96,22 +97,58 @@ func passedColor(passed bool) s.Color {
 	return colDanger
 }
 
-// responseBody is the body of the response, in the way the user asked for.
+// beautifyButton is the button that turns the pretty JSON on and off.
+// It is on to begin with: a JSON answer is hard to read as it comes.
+func beautifyButton(st *State) {
+	ui.Button("美化").Style(s.Dynamic(func() s.Attr {
+		if st.Beautify.Get() {
+			return s.Of(
+				s.Background(colAccentSoft), s.TextColor(colAccent),
+				s.BorderColor(colAccent),
+			)
+		}
+		return s.Of(s.TextColor(colTextMuted))
+	})).OnClick(func() {
+		st.Beautify.Set(!st.Beautify.Get())
+	})
+}
+
+// responseBody is the body of the response, in the way the user asked
+// for: laid out and colored when it is JSON and the beautify is on,
+// and as it came back otherwise.
 func responseBody(st *State) {
 	res := st.Response
 	ui.ScrollView().Style(styScroll).Children(func() {
-		ui.Text(func() string {
-			r := res.Get()
-			if r.Error != "" {
-				return r.Error
-			}
-			return r.Body
-		}).Style(s.Dynamic(func() s.Attr {
-			body := res.Get().Body
-			if strings.Contains(body, "\n") {
-				return styMonoBlock
-			}
-			return styMono
-		}))
+		ui.Show(func() bool { return st.Beautify.Get() && isJSON(res.Get().Body) }, func() {
+			ui.Spans(func() []ui.Span {
+				text, ok := prettyJSON(res.Get().Body)
+				if !ok {
+					return nil
+				}
+				return jsonSpans(text)
+			}).Style(styJSON)
+		})
+		ui.Show(func() bool { return !st.Beautify.Get() || !isJSON(res.Get().Body) }, func() {
+			ui.Text(func() string {
+				r := res.Get()
+				if r.Error != "" {
+					return r.Error
+				}
+				return r.Body
+			}).Style(s.Dynamic(func() s.Attr {
+				body := res.Get().Body
+				if strings.Contains(body, "\n") {
+					return styMonoBlock
+				}
+				return styMono
+			}))
+		})
 	})
+}
+
+// isJSON says whether a body is a JSON text, and so can be laid out
+// and colored.
+func isJSON(body string) bool {
+	_, ok := prettyJSON(body)
+	return ok
 }
