@@ -221,6 +221,41 @@ func TestTheOrderOfAFolderIsKept(t *testing.T) {
 	}
 }
 
+func TestClearingTheOrderGoesBackToTheTimeTheRequestsWereAdded(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	if err := s.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateCollection("c"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"一", "二", "三"} {
+		req := model.Request{Name: name, Method: "GET", URL: "https://example.com"}
+		if err := s.SaveRequest("c", name+".json", req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveOrder("c", "", []string{"三.json", "二.json", "一.json"}); err != nil {
+		t.Fatal(err)
+	}
+	// The user asks for the order of the time the requests were added
+	// again: the order of the user is forgotten.
+	if err := s.ClearOrder("c", ""); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := s.Tree("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"一", "二", "三"}
+	for i, name := range want {
+		if tree[i].Name != name {
+			t.Fatalf("entry %d is %q, not %q", i, tree[i].Name, name)
+		}
+	}
+}
+
 func TestSecretsStayInTheirOwnFile(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir)

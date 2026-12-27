@@ -106,8 +106,8 @@ type Item struct {
 }
 
 // orderFile is the file that holds the order of the entries of a folder.
-// The order of the root of a collection lives in its collection.json, so
-// that a workspace keeps it where a person reads it.
+// Every folder of a collection has one: the root of a collection as
+// well as the folders in it, so that one rule keeps them all.
 const orderFile = ".mowen-order.json"
 
 // ListCollections returns the names of every collection, sorted.
@@ -288,7 +288,8 @@ func (s *Store) insertOrder(collection, dir, name string) {
 }
 
 // entryKey is how an entry of a folder sorts: the folders come first,
-// then the requests by the time they were added, the newest first.
+// then the requests by the time they were added, the first one added
+// first.
 func (s *Store) entryKey(collection, rel, name string) (bool, string) {
 	if !strings.HasSuffix(name, ".json") {
 		return true, ""
@@ -396,8 +397,9 @@ func (s *Store) SaveRequest(collection, rel string, req model.Request) error {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if req.CreatedAt == "" {
 		req.CreatedAt = now
-		// A request that is new shows first: it goes to the top of
-		// the order of the folder it is in.
+		// A request that is new goes to the end of the order of the
+		// folder it is in, so that the folder keeps the order the
+		// requests were added in.
 		dir := filepath.Dir(rel)
 		if dir == "." {
 			dir = ""
