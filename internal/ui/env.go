@@ -18,6 +18,11 @@ type envrow struct {
 	Value string
 }
 
+// Equal says that two lines are the same line when they have the same
+// ID: the text in them changes while the user types, and the line is
+// not rebuilt under the user's hands.
+func (r envrow) Equal(b envrow) bool { return r.ID == b.ID }
+
 // envOptions are the names of the environments, with an empty name at
 // the head for "no environment at all".
 func envOptions(st *State) []string {
@@ -128,7 +133,9 @@ func envVarsPane(st *State) {
 // envVarRow is one variable of the environment being edited.
 func envVarRow(st *State, r envrow) {
 	// The text the user types goes into its own signal, and the
-	// environment is written back when it changes.
+	// environment is written back when it changes. The line itself is
+	// not rebuilt: a line that is rebuilt takes the focus away from
+	// the box being typed in.
 	edit := func(set func(*envrow)) {
 		st.SetEnvVars(changeEnvRow(st.EnvRows.Peek(), r.ID, set))
 	}
@@ -264,6 +271,10 @@ func (s *State) SetEnvVars(rows []envrow) {
 		s.Toast.Set("读不了环境：" + err.Error())
 		return
 	}
+	old := map[string]bool{}
+	for k := range env.Variables {
+		old[k] = true
+	}
 	vars := map[string]string{}
 	for _, r := range rows {
 		key := strings.TrimSpace(r.Key)
@@ -277,7 +288,23 @@ func (s *State) SetEnvVars(rows []envrow) {
 		s.Toast.Set("存不了：" + err.Error())
 		return
 	}
-	// The list of the environments shows what is in them, so it is
-	// read again.
-	s.Environments.Set(envSvc.List())
+	// The list of the environments shows the names of the variables,
+	// so it is read again when those change: a list that is rebuilt
+	// while the user is typing takes the focus away.
+	if !sameKeys(old, vars) {
+		s.Environments.Set(envSvc.List())
+	}
+}
+
+// sameKeys reports whether two sets of names are the same.
+func sameKeys(a map[string]bool, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range b {
+		if !a[k] {
+			return false
+		}
+	}
+	return true
 }

@@ -250,6 +250,49 @@ func TestAVariableIsDeleted(t *testing.T) {
 	}
 }
 
+// TestTypingInAVariableKeepsTheFocus checks that the box being typed
+// in keeps the focus while the user types: the line is not rebuilt
+// under the user's hands.
+func TestTypingInAVariableKeepsTheFocus(t *testing.T) {
+	st := newTestState(t)
+	st.NewEnvironment()
+	name := st.EnvEdit.Peek()
+	addEnvVar(t, st, "host", "example.com")
+	st.Panel.Set("env")
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+
+	if err := tt.Focus("值"); err != nil {
+		t.Fatalf("找不到值的输入框：%v", err)
+	}
+	tt.Type("x")
+	tt.Frame()
+	if !tt.Focused("值") {
+		t.Fatalf("输入的时候输入框丢了焦点：%q", tt.Texts())
+	}
+	// And what was typed is written down.
+	_, _, envSvc, _, _, _, _, _, _ := st.Services()
+	env, err := envSvc.Load(name)
+	if err != nil {
+		t.Fatalf("读不了环境：%v", err)
+	}
+	if env.Variables["host"] != "example.comx" {
+		t.Fatalf("打的字没有存下来：%+v", env.Variables)
+	}
+
+	// The name of the variable is written in another box, and the list
+	// of the environments is read again: the box keeps the focus all
+	// the same.
+	if err := tt.Focus("变量名"); err != nil {
+		t.Fatalf("找不到变量名的输入框：%v", err)
+	}
+	tt.Type("h")
+	tt.Frame()
+	if !tt.Focused("变量名") {
+		t.Fatalf("输入的时候输入框丢了焦点：%q", tt.Texts())
+	}
+}
+
 // TestTheVariablesOfTheEnvironmentAreWritten checks that changing the
 // value of a variable keeps the change, and that a variable whose name
 // is empty is not kept.

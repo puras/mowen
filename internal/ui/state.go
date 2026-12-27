@@ -486,11 +486,17 @@ func (s *State) EnvCellSignal(id int, field string) *ui.Signal[string] {
 }
 
 // syncCells puts the text of the lines into the signals of their fields,
-// so a request that was loaded shows what it holds.
+// so a request that was loaded shows what it holds. A field that holds
+// what it should is left alone: a field that is set again under the
+// user's hands takes the caret away.
 func (s *State) syncCells(rows []row) {
 	for _, r := range rows {
-		s.CellSignal(r.ID, "key").Set(r.Key)
-		s.CellSignal(r.ID, "value").Set(r.Value)
+		if s.CellSignal(r.ID, "key").Peek() != r.Key {
+			s.CellSignal(r.ID, "key").Set(r.Key)
+		}
+		if s.CellSignal(r.ID, "value").Peek() != r.Value {
+			s.CellSignal(r.ID, "value").Set(r.Value)
+		}
 		s.EnabledSignal(r.ID).Set(r.Enabled)
 	}
 }
@@ -499,8 +505,12 @@ func (s *State) syncCells(rows []row) {
 // their fields, so an environment that was loaded shows what it holds.
 func (s *State) syncEnvCells(rows []envrow) {
 	for _, r := range rows {
-		s.EnvCellSignal(r.ID, "key").Set(r.Key)
-		s.EnvCellSignal(r.ID, "value").Set(r.Value)
+		if s.EnvCellSignal(r.ID, "key").Peek() != r.Key {
+			s.EnvCellSignal(r.ID, "key").Set(r.Key)
+		}
+		if s.EnvCellSignal(r.ID, "value").Peek() != r.Value {
+			s.EnvCellSignal(r.ID, "value").Set(r.Value)
+		}
 	}
 }
 

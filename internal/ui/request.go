@@ -63,6 +63,11 @@ type row struct {
 	Enabled bool
 }
 
+// Equal says that two lines are the same line when they have the same
+// ID: the text in them changes while the user types, and the line is
+// not rebuilt under the user's hands.
+func (r row) Equal(b row) bool { return r.ID == b.ID }
+
 // keyValueTable is a table of the rows of a key and a value, with a button
 // to add one.
 func keyValueTable(st *State, title string, rows *ui.Signal[[]row], put func([]row)) {
@@ -169,6 +174,12 @@ type arow struct {
 	Value    string
 	Enabled  bool
 }
+
+// Equal says that two lines are the same line when they have the same
+// ID and the same kind: the text in them changes while the user types,
+// and the line is not rebuilt under the user's hands. A line of another
+// kind is built again, as its operators are of that kind.
+func (a arow) Equal(b arow) bool { return a.ID == b.ID && a.Type == b.Type }
 
 // assertionRow is one line of the table of assertions.
 func assertionRow(st *State, a arow, rows *ui.Signal[[]arow]) {

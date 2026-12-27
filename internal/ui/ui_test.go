@@ -119,6 +119,29 @@ func TestSaveAndReload(t *testing.T) {
 	}
 }
 
+// TestTypingKeepsTheFocusOfTheBox checks that the box being typed in
+// keeps the focus while the user types: the line is not rebuilt under
+// the user's hands.
+func TestTypingKeepsTheFocusOfTheBox(t *testing.T) {
+	st := newTestState(t)
+	st.SetParams([]row{{ID: 1, Key: "a", Value: "1", Enabled: true}})
+
+	tt := ui.NewTester(View(st), 1320, 840)
+	tt.Frame()
+	if err := tt.Focus("值"); err != nil {
+		t.Fatalf("找不到值的输入框：%v", err)
+	}
+	tt.Type("x")
+	tt.Frame()
+	if !tt.Focused("值") {
+		t.Fatalf("输入的时候输入框丢了焦点：%q", tt.Texts())
+	}
+	// And what was typed is what the request holds.
+	if got := st.Request.Peek().Params[0].Value; got != "1x" {
+		t.Fatalf("打的字没有存下来：%q", got)
+	}
+}
+
 // TestTheTablesKeepTheirLines checks that a line of the parameters keeps
 // its text when another line is added.
 func TestTheTablesKeepTheirLines(t *testing.T) {
