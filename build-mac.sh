@@ -2,14 +2,15 @@
 #
 # build-mac.sh —— 打包 macOS 版的 MoWen 莫问，并装到 /Applications。
 #
-#   ./build-mac.sh v0.1.0                打包 v0.1.0 并装到 /Applications
-#   ./build-mac.sh v0.1.0 --dry-run      只打包，不安装
-#   ./build-mac.sh v0.1.0 --dest ~/Apps  装到别的地方
-#   ./build-mac.sh v0.1.0 --dmg          顺便做一个 dmg
+#   ./build-mac.sh                打包并装到 /Applications
+#   ./build-mac.sh --dry-run      只打包，不安装
+#   ./build-mac.sh --dest ~/Apps  装到别的地方
+#   ./build-mac.sh --dmg          顺便做一个 dmg
 #   ./build-mac.sh --help
 #
-# 版本号写进 mygo.json，也会写进 app 包里的 Info.plist。装之前先看看
-# 现在的应用是不是还开着：开着换不进去。
+# 版本号在 mygo.json 里，脚本不再收参数：改了 mygo.json 再跑它，版本
+# 就进到 app 包的 Info.plist 里。装之前先看看现在的应用是不是还开着：
+# 开着换不进去。
 set -euo pipefail
 
 APP_NAME="MoWen 莫问"
@@ -21,9 +22,9 @@ info() { printf '%s\n' "$*"; }
 
 usage() {
 	cat <<EOF
-用法：$(basename "$0") <版本号> [选项]
+用法：$(basename "$0") [选项]
 
-版本号：形如 v0.1.0
+版本号：读 mygo.json 里的 version，要换版本先改它。
 
 选项：
   --dry-run        只打包，不安装
@@ -34,7 +35,6 @@ usage() {
 EOF
 }
 
-VERSION=""
 DEST="/Applications"
 DRY_RUN=0
 MAKE_DMG=0
@@ -57,29 +57,15 @@ while [ $# -gt 0 ]; do
 		-*)
 			die "看不懂的选项：$1（用 --help 看用法）" ;;
 		*)
-			if [ -n "$VERSION" ]; then
-				die "版本号只能给一个：已经给了 $VERSION，又来了 $1"
-			fi
-			VERSION="$1"
-			shift ;;
+			die "脚本不收版本号了：版本在 mygo.json 里，要换版本先改它" ;;
 	esac
 done
 
-if [ -z "$VERSION" ]; then
-	printf '版本号（如 v0.1.0）：'
-	read -r VERSION || die "没给版本号"
-fi
-
-if ! printf '%s' "$VERSION" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
-	die "版本号要形如 v0.1.0（收到的是 ${VERSION}）"
-fi
-NUMBER="${VERSION#v}"
-
 [ -f mygo.json ] || die "找不到 mygo.json，是不是走错目录了"
 
-# 版本号写进 mygo.json：打包时它会进 app 包的 Info.plist。
-sed -i '' -E "s/(\"version\"[[:space:]]*:[[:space:]]*\")[^\"]*(\")/\1${NUMBER}\2/" mygo.json
-grep -q "\"version\": \"${NUMBER}\"" mygo.json || die "mygo.json 的版本号没改成 ${NUMBER}"
+# 版本号在 mygo.json 里：打包时它会进 app 包的 Info.plist。
+NUMBER="$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' mygo.json | head -1)"
+[ -n "${NUMBER}" ] || die "读不出 mygo.json 里的版本号"
 
 # mygo 在哪儿：PATH 里、GOPATH 或 GOBIN 里、还有这台机器上装过的位置。
 find_mygo() {
@@ -106,7 +92,7 @@ find_mygo() {
 MYGO="$(find_mygo || true)"
 [ -n "${MYGO}" ] || die "找不到 mygo。装一个：go install github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.16"
 
-info "打包 ${VERSION}（mygo：${MYGO}）……"
+info "打包 ${NUMBER}（mygo：${MYGO}）……"
 if [ "$MAKE_DMG" = 1 ]; then
 	"${MYGO}" build
 else
@@ -144,10 +130,10 @@ STAGE="$DEST/.${APP_NAME}.app.new"
 rm -rf "$STAGE"
 if ! ditto "$APP_SRC" "$STAGE"; then
 	rm -rf "$STAGE"
-	die "装不进去：$DEST 写不进去？可以用 sudo 再跑一次：sudo bash $0 ${VERSION}"
+	die "装不进去：$DEST 写不进去？可以用 sudo 再跑一次：sudo bash $0"
 fi
 rm -rf "$DEST_APP"
 mv "$STAGE" "$DEST_APP"
 
 info "装好了：${DEST_APP}（版本 ${PACKED}）"
-info "mygo.json 的版本号改成了 ${NUMBER}，记得提交它。"
+info "版本号在 mygo.json 里（现在 ${NUMBER}），要发布新版本先改它。"
