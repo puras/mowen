@@ -22,7 +22,7 @@ func responsePane(st *State) {
 			})
 			beautifyButton(st)
 			ui.Button("复制").OnClick(func() {
-				ui.Current().Clipboard().SetText(st.Response.Peek().Body)
+				ui.Current().Clipboard().SetText(responseText(st))
 				st.Toast.Set("已复制")
 			})
 		})
@@ -126,7 +126,7 @@ func responseBody(st *State) {
 					return nil
 				}
 				return jsonSpans(text)
-			}).Style(styJSON)
+			}).Style(styJSON).Selectable()
 		})
 		ui.Show(func() bool { return !st.Beautify.Get() || !isJSON(res.Get().Body) }, func() {
 			ui.Text(func() string {
@@ -141,9 +141,25 @@ func responseBody(st *State) {
 					return styMonoBlock
 				}
 				return styMono
-			}))
+			})).Selectable()
 		})
 	})
+}
+
+// responseText is the response as the user sees it: the body as it came
+// back, or the body laid out when it is JSON and the beautify is on. It
+// is what the copy button puts on the clipboard.
+func responseText(st *State) string {
+	r := st.Response.Peek()
+	if r.Error != "" {
+		return r.Error
+	}
+	if st.Beautify.Get() {
+		if text, ok := prettyJSON(r.Body); ok {
+			return text
+		}
+	}
+	return r.Body
 }
 
 // isJSON says whether a body is a JSON text, and so can be laid out
