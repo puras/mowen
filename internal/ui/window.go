@@ -189,11 +189,42 @@ func confirmBox(st *State) {
 	})
 }
 
-// toolbar is the row of buttons at the top of the window.
+// toolbar is the bar at the top of the window: the brand on the left,
+// the environment and the tools of the workspace on the right.
+//
+// The title bar of the window is hidden, so the traffic lights of macOS
+// sit over this bar, as they do in MoCo: the bar leaves them the room
+// they take, and the empty parts of it move the window.
 func toolbar(st *State) {
-	ui.Row().Style(styToolbar).Children(func() {
-		ui.Image(logo).Fit(ui.Contain).Style(s.Of(s.Width(22), s.Height(22)))
-		ui.Text("MoWen 莫问").Style(styTitle)
+	bar := ui.Current().TitleBar()
+	ui.Row().Style(styToolbar, s.Dynamic(func() s.Attr {
+		b := bar.Get()
+		// The room the window's controls take: the traffic lights on
+		// the left (macOS), the window buttons on the right (Windows).
+		// A gap of its own keeps what the bar holds off them.
+		left, right := b.Left, b.Right
+		if left > 0 {
+			left += 12
+		} else {
+			left = 10
+		}
+		if right > 0 {
+			right += 8
+		} else {
+			right = 10
+		}
+		// The bar is as tall as the traffic lights need, at least, so
+		// that what it holds sits in their middle.
+		h := float32(36)
+		if b.Bottom > 0 {
+			h = b.Bottom + 12
+		}
+		return s.Of(s.PaddingLeft(left), s.PaddingRight(right), s.MinHeight(h))
+	})).DragWindow().Label("顶栏").Children(func() {
+		ui.Image(logo).Fit(ui.Contain).Style(s.Of(s.Width(20), s.Height(20), s.NoShrink(true)))
+		// The name of the app takes the user back to the request being
+		// built, as MoCo's does to its project.
+		ui.Button("MoWen 莫问").Style(styBrand).OnClick(func() { st.Panel.Set("") })
 		ui.Text("调得通，才算写完。").Style(styMuted)
 		ui.Spacer()
 		// The environment belongs to the whole workspace, not to a
@@ -202,14 +233,14 @@ func toolbar(st *State) {
 		// picks another one there; the button opens the place where
 		// the environments and their variables are kept.
 		ui.SelectNamed(st.Env, func() []string { return envOptions(st) }, envName).
-			Style(s.Of(s.Width(200))).OnChange(func() { st.UseEnv(st.Env.Peek()) })
-		ui.Button("环境").OnClick(func() { st.Panel.Set("env") })
+			Style(styField).OnChange(func() { st.UseEnv(st.Env.Peek()) })
+		ui.Button("环境").Style(styWidget).OnClick(func() { st.Panel.Set("env") })
 		// Running the whole collection is not ready yet, so the button
 		// stays greyed out and does nothing.
-		ui.Button("跑集合").Disabled(true)
-		ui.Button("AI").OnClick(func() { st.Panel.Set("ai") })
-		ui.Button("导入导出").OnClick(func() { st.Panel.Set("import") })
-		ui.Button("设置").OnClick(func() { st.Panel.Set("settings") })
+		ui.Button("跑集合").Style(styWidget).Disabled(true)
+		ui.Button("AI").Style(styWidget).OnClick(func() { st.Panel.Set("ai") })
+		ui.Button("导入导出").Style(styWidget).OnClick(func() { st.Panel.Set("import") })
+		ui.Button("设置").Style(styWidget).OnClick(func() { st.Panel.Set("settings") })
 	})
 }
 

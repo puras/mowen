@@ -43,7 +43,14 @@ func main() {
 			MinHeight:       600,
 			BackgroundColor: "#0B1118",
 			StateKey:        "main",
-			Content:         ui.View(mowenui.View(state)),
+			// The title bar is hidden: the traffic lights of macOS
+			// sit over the bar of the app, as they do in MoCo.
+			TitleBarStyle: mygo.TitleBarHidden,
+			TrafficLightPosition: &mygo.Point{
+				X: 12,
+				Y: 12,
+			},
+			Content: ui.View(mowenui.View(state)),
 		})
 	})
 

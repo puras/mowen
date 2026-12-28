@@ -107,12 +107,42 @@ var (
 		s.Width(s.Fill), s.TextColor(colText),
 		s.BreakAll(true),
 	)
+	// styToolbar is the bar at the top of the window. The title bar of
+	// the window is hidden, so the traffic lights of macOS sit over it,
+	// as they do in MoCo: the bar leaves them the room they take, and
+	// its empty parts move the window.
 	styToolbar = s.Of(
 		s.Width(s.Fill),
-		s.Padding(10, 14),
-		s.Gap(10),
+		s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center),
+		s.Padding(4, 10),
 		s.Background(colSurface),
-		s.BorderWidth(1), s.BorderColor(colBorder),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(colBorder),
+	)
+	// styWidget is a button of the top bar, as MoCo's: flat, without a
+	// border, and a fill when the pointer is on it.
+	styWidget = s.Of(
+		s.Background(colSurface), s.BorderWidth(0), s.Radius(4),
+		s.Padding(3, 8), s.FontSize(13), s.TextColor(colTextMuted),
+		s.Hover(s.Background(colSurfaceAlt)),
+		s.Pressed(s.Background(colSurfaceAlt)),
+	)
+	// styBrand is the name of the app in the top bar: bold, in the
+	// color of the text, and it fills when the pointer is on it.
+	styBrand = s.Of(
+		s.Background(colSurface), s.BorderWidth(0), s.Radius(4),
+		s.Padding(3, 6), s.FontSize(15), s.FontWeight(s.Semibold),
+		s.TextColor(colText),
+		s.Hover(s.Background(colSurfaceAlt)),
+		s.Pressed(s.Background(colSurfaceAlt)),
+	)
+	// styField is the drop-down of the environment: dark, bordered,
+	// with a hint of the accent when the pointer is on it.
+	styField = s.Of(
+		s.Width(200),
+		s.Background(colBackground), s.BorderWidth(1), s.BorderColor(colBorder),
+		s.Radius(6), s.Padding(4, 10),
+		s.FontSize(13), s.TextColor(colText),
+		s.Hover(s.BorderColor(colAccent)),
 	)
 	styInput   = s.Of(s.Width(s.Fill))
 	styTreeRow = s.Of(

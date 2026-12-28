@@ -23,11 +23,25 @@ func welcomePane(st *State) {
 		return "工作区在：" + path
 	}
 
+	// The window's title bar is hidden, so the pane keeps clear of the
+	// traffic lights in its corner, and the empty room of it moves the
+	// window, as the top bar does.
+	bar := ui.Current().TitleBar()
 	ui.Column().Style(s.Of(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Gap(14), s.Padding(48),
 		s.Justify(s.Center), s.Align(s.Start),
-	)).Children(func() {
+	), s.Dynamic(func() s.Attr {
+		b := bar.Get()
+		left, top := float32(48), float32(48)
+		if b.Left+12 > left {
+			left = b.Left + 12
+		}
+		if b.Bottom+16 > top {
+			top = b.Bottom + 16
+		}
+		return s.Of(s.PaddingLeft(left), s.PaddingTop(top))
+	})).DragWindow().Label("欢迎页").Children(func() {
 		ui.Image(logo).Fit(ui.Contain).Style(s.Of(s.Width(48), s.Height(48)))
 		ui.Text("MoWen 莫问").Style(s.Of(s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(colText)))
 		ui.Text("调得通，才算写完。").Style(styMuted)
