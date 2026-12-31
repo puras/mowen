@@ -77,40 +77,14 @@ type row struct {
 // not rebuilt under the user's hands.
 func (r row) Equal(b row) bool { return r.ID == b.ID }
 
-// blankRows is how many empty lines a key-value table shows at the end
-// below what the request holds, ready to be typed in: adding a line is
-// then not a separate step the user has to take first.
+// blankRows is how many empty lines a key-value table holds at the end
+// below what the request has, ready to be typed in: adding a line is
+// then not a separate step the user has to take first. The lines are
+// part of the table itself, so they can be deleted like any other, and
+// they are not part of the request until something is typed in them.
+// They are not made up again once one of them is used: the table keeps
+// the size the user left it at.
 const blankRows = 2
-
-// displayRows returns the lines of a key-value table as the window shows
-// them: the ones the request holds and enough empty lines below them to
-// type into. The empty lines have IDs of their own and are not part of
-// the request until something is typed in them.
-func displayRows(st *State, rows []row) []row {
-	out := append([]row(nil), rows...)
-	blanks := 0
-	for i := len(out) - 1; i >= 0; i-- {
-		if out[i].Key == "" && out[i].Value == "" {
-			blanks++
-			continue
-		}
-		break
-	}
-	for ; blanks < blankRows; blanks++ {
-		out = append(out, row{ID: st.nextID(), Enabled: true})
-	}
-	return out
-}
-
-// hasRow tells whether the table holds the line with an ID.
-func hasRow(rows []row, id int) bool {
-	for _, r := range rows {
-		if r.ID == id {
-			return true
-		}
-	}
-	return false
-}
 
 // keyValueTable is a table of the rows of a key and a value. The empty
 // lines at the end are there to be typed in; a small plus below them adds
@@ -120,7 +94,7 @@ func keyValueTable(st *State, title string, rows *ui.Signal[[]row], put func([]r
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
 		ui.Text(title).Style(styLabel)
 		ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(4))).Children(func() {
-			ui.For(func() []row { return displayRows(st, rows.Get()) }, func(r row) int { return r.ID }, func(r row) {
+			ui.For(func() []row { return rows.Get() }, func(r row) int { return r.ID }, func(r row) {
 				keyValueRow(st, r, rows, put, suggest)
 			})
 		})
@@ -135,20 +109,11 @@ func keyValueTable(st *State, title string, rows *ui.Signal[[]row], put func([]r
 // keyValueRow is one line of the table of keys and values.
 func keyValueRow(st *State, r row, rows *ui.Signal[[]row], put func([]row), suggest bool) {
 	// The text the user types goes into its own signal, and the table is
-	// written back when it changes. A line that is not in the table yet
-	// is an empty line shown at the end: the first thing typed in it puts
-	// it into the table, with the same ID, so the caret stays where it is.
+	// written back when it changes. Every line the window shows is in
+	// the table already, the empty ones included, so a line the user
+	// deleted is not brought back by the text that was in it.
 	edit := func(set func(*row)) {
-		cur := rows.Peek()
-		if !hasRow(cur, r.ID) {
-			cur = append(append([]row(nil), cur...), row{
-				ID:      r.ID,
-				Key:     st.CellSignal(r.ID, "key").Peek(),
-				Value:   st.CellSignal(r.ID, "value").Peek(),
-				Enabled: st.EnabledSignal(r.ID).Peek(),
-			})
-		}
-		put(changeRow(cur, r.ID, set))
+		put(changeRow(rows.Peek(), r.ID, set))
 		st.RefreshMissing()
 	}
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
@@ -160,7 +125,7 @@ func keyValueRow(st *State, r row, rows *ui.Signal[[]row], put func([]row), sugg
 				name := st.CellSignal(r.ID, "key").Peek()
 				// A name picked from the list fills its usual value in
 				// when the value is still empty.
-				if v := headerDefaultValue(name); v != "" && st.CellSignal(r.ID, "value").Peek() == "" {
+				if v := headerDefaultValue(st, name); v != "" && st.CellSignal(r.ID, "value").Peek() == "" {
 					st.CellSignal(r.ID, "value").Set(v)
 					edit(func(x *row) { x.Key = name; x.Value = v })
 					return
@@ -174,10 +139,9 @@ func keyValueRow(st *State, r row, rows *ui.Signal[[]row], put func([]row), sugg
 		ui.TextInput(st.CellSignal(r.ID, "value")).Style(styInput).Placeholder("值").
 			OnChange(func() { edit(func(x *row) { x.Value = st.CellSignal(r.ID, "value").Peek() }) })
 		ui.Button("删除").OnClick(func() {
-			out := dropRow(rows.Peek(), r.ID)
-			if len(out) != len(rows.Peek()) {
-				put(out)
-			}
+			// Every line of the window is in the table, the empty
+			// ones included, so deleting one always takes it away.
+			put(dropRow(rows.Peek(), r.ID))
 		})
 	})
 }
@@ -218,6 +182,14 @@ func bodyEditor(st *State) {
 			ui.Show(func() bool { return st.BodyType.Get() == model.BodyJSON }, func() {
 				ui.Button("格式化").OnClick(func() { st.FormatBody() })
 			})
+		})
+		// The Content-Type that goes with the body is said out loud:
+		// it says what the request sends, while the Accept says what
+		// the answer is to be, and the two are not the same thing.
+		ui.Show(func() bool { return contentTypeFor(st.BodyType.Get()) != "" }, func() {
+			ui.Text(func() string {
+				return "发送时带上 Content-Type: " + contentTypeFor(st.BodyType.Get())
+			}).Style(s.Of(s.FontSize(12), s.TextColor(colTextMuted)))
 		})
 		ui.TextArea(st.DraftBody).Style(s.Of(s.Width(s.Fill), s.Height(180), s.Font("monospace"), s.FontSize(12))).
 			Placeholder("请求体").OnChange(func() { st.Dirty.Set(true); st.RefreshMissing() })

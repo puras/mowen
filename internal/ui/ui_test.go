@@ -978,8 +978,11 @@ func TestTheLoadedRequestShowsItsRows(t *testing.T) {
 	tt.Frame()
 
 	rows := st.Params.Peek()
-	if len(rows) != 0 {
-		t.Errorf("请求里有 %d 行参数", len(rows))
+	if len(rows) != blankRows {
+		t.Errorf("表里有 %d 行，应该是 %d 行", len(rows), blankRows)
+	}
+	if got := st.Collect().Params; len(got) != 0 {
+		t.Errorf("请求里有 %d 行参数", len(got))
 	}
 	if st.Dirty.Peek() {
 		t.Error("刚读进来的请求不该是改过的")

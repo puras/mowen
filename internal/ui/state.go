@@ -232,9 +232,11 @@ func NewState(a *app.App) *State {
 	s.cells = map[string]*ui.Signal[string]{}
 	s.flags = map[string]*ui.Signal[bool]{}
 	// A request starts with the headers nearly every API wants, there to
-	// be changed or turned off.
-	s.Headers.Set(s.toRows(model.DefaultHeaders()))
+	// be changed or turned off, and with the empty lines the tables are
+	// typed in.
+	s.Headers.Set(s.withBlanks(s.toRows(model.DefaultHeaders())))
 	s.syncCells(s.Headers.Peek())
+	s.Params.Set(s.withBlanks(nil))
 	return s
 }
 
@@ -717,8 +719,8 @@ func (s *State) LoadRequest(collection, path string) {
 	s.DraftURL.Set(req.URL)
 	s.DraftBody.Set(req.Body.Content)
 	s.BodyType.Set(req.Body.Type)
-	s.Params.Set(s.toRows(req.Params))
-	s.Headers.Set(s.toRows(req.Headers))
+	s.Params.Set(s.withBlanks(s.toRows(req.Params)))
+	s.Headers.Set(s.withBlanks(s.toRows(req.Headers)))
 	s.Assertions.Set(s.toARows(req.Assertions))
 	s.syncCells(s.Params.Peek())
 	s.syncCells(s.Headers.Peek())
@@ -741,6 +743,19 @@ func (s *State) toRows(items []model.KeyValue) []row {
 	out := make([]row, 0, len(items))
 	for _, kv := range items {
 		out = append(out, row{ID: s.nextID(), Key: kv.Key, Value: kv.Value, Enabled: kv.Enabled})
+	}
+	return out
+}
+
+// withBlanks returns the rows of a table with the empty lines the user
+// types in below them. The lines are part of the table, so they can be
+// deleted like any other, and they are not part of the request until
+// something is typed in them. They are not made up again once one of
+// them is used: the table keeps the size the user left it at.
+func (s *State) withBlanks(rows []row) []row {
+	out := append([]row(nil), rows...)
+	for i := 0; i < blankRows; i++ {
+		out = append(out, row{ID: s.nextID(), Enabled: true})
 	}
 	return out
 }

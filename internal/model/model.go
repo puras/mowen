@@ -11,11 +11,13 @@ type KeyValue struct {
 }
 
 // DefaultHeaders are the headers a new request starts with: what nearly
-// every JSON API expects, there to be changed or turned off.
+// every JSON API expects, there to be changed or turned off. The
+// Content-Type is not among them: it says what the body of the request
+// is, and the body is not chosen yet. It is sent along when the body
+// has one.
 func DefaultHeaders() []KeyValue {
 	return []KeyValue{
 		{Key: "Accept", Value: "application/json", Enabled: true},
-		{Key: "Content-Type", Value: "application/json", Enabled: true},
 	}
 }
 

@@ -5,6 +5,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"mowen/internal/model"
 )
 
 // commonHeaders are the header names a request often needs, offered as
@@ -27,15 +29,36 @@ var commonHeaders = []string{
 
 // headerDefaultValue is the value a header usually takes: a suggestion
 // whose name is picked in an empty name gets it filled in, to change or
-// leave as it is.
-func headerDefaultValue(name string) string {
+// leave as it is. The Content-Type follows the body of the request: it
+// says what the body is, while the Accept says what the answer is to
+// be, so the two are not the same thing.
+func headerDefaultValue(st *State, name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "accept", "content-type":
+	case "accept":
 		return "application/json"
+	case "content-type":
+		return contentTypeFor(st.BodyType.Peek())
 	case "accept-encoding":
 		return "gzip, deflate"
 	case "cache-control":
 		return "no-cache"
+	}
+	return ""
+}
+
+// contentTypeFor is the Content-Type a body of a kind is sent with. It
+// is empty when the body does not have one of its own: a raw body may
+// be anything, and a form body carries the boundary it is written with.
+func contentTypeFor(kind string) string {
+	switch kind {
+	case model.BodyJSON, model.BodyGraphQL:
+		return "application/json"
+	case model.BodyURLEncoded:
+		return "application/x-www-form-urlencoded"
+	case model.BodyRaw:
+		return "text/plain"
+	case model.BodyBinary:
+		return "application/octet-stream"
 	}
 	return ""
 }

@@ -4,11 +4,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"mowen/internal/model"
 )
 
 // TestTheNewRequestStartsWithCommonHeaders checks that a request made in
 // the window starts with the headers nearly every API wants, there to be
-// changed or turned off.
+// changed or turned off. The Content-Type is not among them: it says
+// what the body of the request is, and the body is not chosen yet.
 func TestTheNewRequestStartsWithCommonHeaders(t *testing.T) {
 	st := newTestState(t)
 	st.NewCollection("测试")
@@ -23,8 +26,8 @@ func TestTheNewRequestStartsWithCommonHeaders(t *testing.T) {
 	if keys["Accept"] != "application/json" {
 		t.Errorf("新请求没有 Accept: application/json：%v", keys)
 	}
-	if keys["Content-Type"] != "application/json" {
-		t.Errorf("新请求没有 Content-Type: application/json：%v", keys)
+	if _, ok := keys["Content-Type"]; ok {
+		t.Errorf("新请求带了 Content-Type：%v", keys)
 	}
 }
 
@@ -33,7 +36,7 @@ func TestTheNewRequestStartsWithCommonHeaders(t *testing.T) {
 // of the request until something is typed in them.
 func TestTheEmptyTableShowsLinesToTypeIn(t *testing.T) {
 	st := newTestState(t)
-	lines := displayRows(st, nil)
+	lines := st.withBlanks(nil)
 	if len(lines) != blankRows {
 		t.Fatalf("空表里有 %d 行，应该是 %d 行", len(lines), blankRows)
 	}
@@ -60,8 +63,8 @@ func TestTypingIntoAnEmptyLinePutsItInTheTable(t *testing.T) {
 	tt.Frame()
 
 	rows := st.Params.Peek()
-	if len(rows) != 1 {
-		t.Fatalf("表里有 %d 行，应该是 1 行", len(rows))
+	if len(rows) != blankRows {
+		t.Fatalf("表里有 %d 行，应该是 %d 行", len(rows), blankRows)
 	}
 	if rows[0].Key != "page" {
 		t.Errorf("行的名称是 %q", rows[0].Key)
@@ -101,6 +104,9 @@ func TestTheHeaderNameIsPickedFromTheList(t *testing.T) {
 	}
 
 	st = newTestState(t)
+	// The Content-Type says what the body of the request is, so it
+	// follows the kind of the body.
+	st.BodyType.Set(model.BodyJSON)
 	st.SetHeaders([]row{{ID: st.nextID(), Enabled: true}})
 	tt = ui.NewTester(View(st), 1320, 840)
 	st.Tab.Set(1)
