@@ -163,6 +163,22 @@ var (
 	styFail   = s.Of(s.TextColor(colDanger))
 	styWarn   = s.Of(s.TextColor(colWarning))
 	styScroll = s.Of(s.Height(s.Fill), s.Grow(1))
+	// styMenu is the popup list of a suggestion box, and styMenuItem one
+	// of its options: the one the arrows or the pointer highlight is
+	// filled gray, as the row picked in the tree.
+	styMenu = s.Of(
+		s.Padding(4), s.Radius(8), s.MinWidth(160), s.MaxHeight(240),
+		s.Background(colSurface),
+		s.BorderWidth(1), s.BorderColor(colBorder),
+		s.Overflow(s.Scroll),
+	)
+	styMenuItem = s.Of(
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
+		s.Padding(4, 8), s.MinHeight(24), s.Radius(5),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(colSurfaceAlt)),
+		s.Checked(s.Background(colSelection)),
+	)
 	// styStatus is the line at the bottom of the window. It is always
 	// there, so a message coming and going never shifts the rest.
 	styStatus = s.Of(

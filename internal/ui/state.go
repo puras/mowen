@@ -231,6 +231,10 @@ func NewState(a *app.App) *State {
 	s.Assertions = ui.NewSignalFunc([]arow(nil), nil)
 	s.cells = map[string]*ui.Signal[string]{}
 	s.flags = map[string]*ui.Signal[bool]{}
+	// A request starts with the headers nearly every API wants, there to
+	// be changed or turned off.
+	s.Headers.Set(s.toRows(model.DefaultHeaders()))
+	s.syncCells(s.Headers.Peek())
 	return s
 }
 
@@ -519,10 +523,18 @@ func (s *State) syncRequest() {
 	req.Body.Content = s.DraftBody.Peek()
 	req.Params = make([]model.KeyValue, 0, len(s.Params.Peek()))
 	for _, r := range s.Params.Peek() {
+		// An empty line is one of the lines the table shows ready to be
+		// typed in, not a parameter of the request.
+		if r.Key == "" && r.Value == "" {
+			continue
+		}
 		req.Params = append(req.Params, model.KeyValue{Key: r.Key, Value: r.Value, Enabled: r.Enabled})
 	}
 	req.Headers = make([]model.KeyValue, 0, len(s.Headers.Peek()))
 	for _, r := range s.Headers.Peek() {
+		if r.Key == "" && r.Value == "" {
+			continue
+		}
 		req.Headers = append(req.Headers, model.KeyValue{Key: r.Key, Value: r.Value, Enabled: r.Enabled})
 	}
 	req.Assertions = make([]model.Assertion, 0, len(s.Assertions.Peek()))
@@ -757,6 +769,20 @@ func (s *State) Collect() model.Request {
 func (s *State) RefreshMissing() {
 	_, _, _, http, _, _, _, _ := s.Services()
 	s.Missing.Set(http.Missing(s.Collect()))
+}
+
+// FormatBody lays the body of the request being edited out over many
+// lines, when it is JSON. The text stays the user's: the variables in
+// it are put back as they were.
+func (s *State) FormatBody() {
+	text, ok := formatJSON(s.DraftBody.Peek())
+	if !ok {
+		s.Toast.Set("这还不是 JSON，摊不开")
+		return
+	}
+	s.DraftBody.Set(text)
+	s.Dirty.Set(true)
+	s.RefreshMissing()
 }
 
 // Save writes the request being edited to the workspace. It goes to

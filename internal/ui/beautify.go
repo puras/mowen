@@ -3,6 +3,8 @@ package ui
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -131,4 +133,68 @@ func jsonStyle(kind int) s.Attr {
 	default:
 		return s.Attr{}
 	}
+}
+
+// varUse finds the variables a text uses, as {{name}}.
+var varUse = regexp.MustCompile(`\{\{[^{}]+\}\}`)
+
+// formatJSON lays a JSON text out over many lines, the way the answer
+// of a request is laid out. The text of a request often holds variables
+// like {{token}}, and those are not JSON: they are put aside as marks
+// while the text is laid out, and put back after, so that what the user
+// typed stays what they typed.
+func formatJSON(text string) (string, bool) {
+	uses := varUse.FindAllStringIndex(text, -1)
+	if len(uses) == 0 {
+		out, ok := prettyJSON(text)
+		return out, ok
+	}
+	// Two kinds of marks: one for a variable that stands inside a string,
+	// and one for a variable that stands where a value stands. A bare mark
+	// is not JSON where a value stands, so that one is put aside with
+	// quotes around it, and the quotes are taken off after.
+	inMarks := make([]string, len(uses))
+	outMarks := make([]string, len(uses))
+	for i := range uses {
+		inMarks[i] = "__mowen_in_" + strconv.Itoa(i) + "__"
+		outMarks[i] = "__mowen_out_" + strconv.Itoa(i) + "__"
+	}
+	var masked strings.Builder
+	last := 0
+	for i, m := range uses {
+		mark := inMarks[i]
+		if !inString(text, m[0]) {
+			mark = `"` + outMarks[i] + `"`
+		}
+		masked.WriteString(text[last:m[0]])
+		masked.WriteString(mark)
+		last = m[1]
+	}
+	masked.WriteString(text[last:])
+	out, ok := prettyJSON(masked.String())
+	if !ok {
+		return "", false
+	}
+	// The marks go back to the variables they stood for.
+	for i, m := range uses {
+		use := text[m[0]:m[1]]
+		out = strings.Replace(out, `"`+outMarks[i]+`"`, use, 1)
+		out = strings.Replace(out, inMarks[i], use, 1)
+	}
+	return out, true
+}
+
+// inString says whether the place in the text is inside a string: a
+// quote that is not escaped opens one, and the next quote closes it.
+func inString(text string, at int) bool {
+	inside := false
+	for i := 0; i < at && i < len(text); i++ {
+		switch text[i] {
+		case '\\':
+			i++
+		case '"':
+			inside = !inside
+		}
+	}
+	return inside
 }

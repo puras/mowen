@@ -300,11 +300,12 @@ func (r Requests) Save(collection, path string, req model.Request) error {
 // New creates an empty request in a folder of a collection.
 func (r Requests) New(collection, folder, name string) (model.Request, error) {
 	req := model.Request{
-		Name:   name,
-		Method: "GET",
-		URL:    "",
-		Body:   model.Body{Type: model.BodyNone},
-		Auth:   model.Auth{Type: model.AuthNone},
+		Name:    name,
+		Method:  "GET",
+		URL:     "",
+		Headers: model.DefaultHeaders(),
+		Body:    model.Body{Type: model.BodyNone},
+		Auth:    model.Auth{Type: model.AuthNone},
 	}
 	path := name + ".json"
 	if folder != "" {

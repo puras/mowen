@@ -10,6 +10,15 @@ type KeyValue struct {
 	Description string `json:"description,omitempty"`
 }
 
+// DefaultHeaders are the headers a new request starts with: what nearly
+// every JSON API expects, there to be changed or turned off.
+func DefaultHeaders() []KeyValue {
+	return []KeyValue{
+		{Key: "Accept", Value: "application/json", Enabled: true},
+		{Key: "Content-Type", Value: "application/json", Enabled: true},
+	}
+}
+
 // Body kinds.
 const (
 	BodyNone       = "none"
